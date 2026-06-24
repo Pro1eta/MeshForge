@@ -1,0 +1,9 @@
+{
+  "task": "crg",
+  "description": "CRG benchmark — 20 queries on cloud resource configuration graphs",
+  "queries": [
+    {"id": "CRG_Q1",  "difficulty": "easy",   "type": "text", "query": "How many VM nodes are in the graph? Return only the number."},
+    {"id": "CRG_Q2",  "difficulty": "easy",   "type": "text", "query": "How many links exist in the graph? Return only the number."},
+    {"id": "CRG_Q3",  "difficulty": "easy",   "type": "list", "query": "Show the first ten VM nodes ordered by name in descending order. Return a list with node 'name'."}
+  ]
+}

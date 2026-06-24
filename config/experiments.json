@@ -1,0 +1,67 @@
+{
+  "_comment": "MeshForge 实验配置文件。每个 key 是一个实验名称，值是该实验的参数组合。添加新实验只需在此文件新增一条记录，无需改代码。",
+  "_fields": {
+    "constraint_mode":    "约束注入模式 — 'all': 全量约束静态注入 | 'search': 向量检索 top-k 条相关约束",
+    "top_k":              "约束检索条数 — 仅 constraint_mode='search' 时生效。设 null 表示不适用",
+    "cot":                "是否启用 Chain-of-Thought 三步分解 — true: LLM 先将 query 分解为子步骤再逐步生成代码",
+    "verifier":           "是否启用不变量验证 — true: LLM 生成代码后执行 MyChecker 校验节点类型/边类型/层级/孤立节点",
+    "exec_debug_loops":   "执行错误自修复次数 — 代码 exec() 抛出异常时的最大重试轮数。0=不修复",
+    "shared_debug_loops":  "共享自修复次数 — 设非 null 时覆盖 exec_debug_loops 和 verifier_debug_loops，两类错误共用同一上限（还原论文原代码行为）。设 null 则使用各自独立值",
+    "verifier_debug_loops":"约束错误自修复次数 — MyChecker 校验失败时的最大重试轮数。0=不修复",
+    "rounds":             "每道 query 重复运行轮数 — 用于消除 LLM 随机性波动，取多轮平均准确率",
+    "description":        "实验说明 — 仅供人类阅读，不影响运行"
+  },
+
+  "s1": {
+    "constraint_mode": "all",
+    "top_k": null,
+    "cot": false,
+    "verifier": false,
+    "exec_debug_loops": 0,
+    "verifier_debug_loops": 0,
+    "rounds": 2,
+    "description": "Static constraints — no CoT, no verifier"
+  },
+  "s2": {
+    "constraint_mode": "search",
+    "top_k": 9,
+    "cot": false,
+    "verifier": false,
+    "exec_debug_loops": 0,
+    "verifier_debug_loops": 0,
+    "rounds": 2,
+    "description": "Query-specific constraints — dynamic retrieval, no CoT"
+  },
+  "s3": {
+    "constraint_mode": "search",
+    "top_k": 10,
+    "cot": true,
+    "verifier": false,
+    "exec_debug_loops": 3,
+    "verifier_debug_loops": 0,
+    "rounds": 2,
+    "description": "+ CoT — three-step chain-of-thought with execution self-repair"
+  },
+  "s4": {
+    "constraint_mode": "search",
+    "top_k": 13,
+    "cot": true,
+    "verifier": true,
+    "shared_debug_loops": 1,
+    "exec_debug_loops": null,
+    "verifier_debug_loops": null,
+    "rounds": 2,
+    "description": "MeshAgent — CoT + verifier + shared self-repair (1 attempt, mirrors original paper)"
+  },
+  "s5": {
+    "constraint_mode": "search",
+    "top_k": 13,
+    "cot": true,
+    "verifier": true,
+    "shared_debug_loops": 3,
+    "exec_debug_loops": null,
+    "verifier_debug_loops": null,
+    "rounds": 2,
+    "description": "Full MeshAgent — shared self-repair (3 attempts)"
+  }
+}

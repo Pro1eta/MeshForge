@@ -1,0 +1,58 @@
+{
+  "malt": {
+    "name": "MALT",
+    "description": "Network topology lifecycle management",
+    "graph_type": "textproto",
+    "graph_path": "data/malt/topology.textproto",
+    "golden_answers": "data/malt/golden_answers.json",
+    "constraints_json": "data/malt/constraints.json",
+    "constraint_vectors": "data/malt/constraintVectors.json",
+    "verifier": {
+      "valid_node_types": [
+        "EK_SUPERBLOCK", "EK_CHASSIS", "EK_RACK", "EK_AGG_BLOCK",
+        "EK_JUPITER", "EK_PORT", "EK_SPINEBLOCK", "EK_PACKET_SWITCH",
+        "EK_CONTROL_POINT", "EK_CONTROL_DOMAIN"
+      ],
+      "valid_edge_types": ["RK_CONTAINS", "RK_CONTROLS"],
+      "hierarchy": {
+        "EK_JUPITER": ["EK_SPINEBLOCK", "EK_SUPERBLOCK"],
+        "EK_SPINEBLOCK": ["EK_PACKET_SWITCH"],
+        "EK_SUPERBLOCK": ["EK_AGG_BLOCK"],
+        "EK_AGG_BLOCK": ["EK_PACKET_SWITCH"],
+        "EK_CHASSIS": ["EK_CONTROL_POINT", "EK_PACKET_SWITCH"],
+        "EK_CONTROL_POINT": ["EK_PACKET_SWITCH"],
+        "EK_RACK": ["EK_CHASSIS"],
+        "EK_PACKET_SWITCH": ["EK_PORT"],
+        "EK_CONTROL_DOMAIN": ["EK_CONTROL_POINT"]
+      }
+    }
+  },
+  "crg": {
+    "name": "CRG",
+    "description": "Cloud resource configuration analysis",
+    "graph_type": "json",
+    "graph_path": "data/crg/graph.json",
+    "golden_answers": "data/crg/golden_answers.json",
+    "constraints_json": "data/crg/constraints.json",
+    "constraint_vectors": "data/crg/constraintVectors.json",
+    "verifier": {
+      "valid_node_types": [],
+      "valid_edge_types": [],
+      "hierarchy": {}
+    }
+  },
+  "ta": {
+    "name": "TA",
+    "description": "Traffic analysis on communication graphs",
+    "graph_type": "json",
+    "graph_path": "data/ta/graph.json",
+    "golden_answers": "data/ta/golden_answers.json",
+    "constraints_json": "data/ta/constraints.json",
+    "constraint_vectors": "data/ta/constraintVectors.json",
+    "verifier": {
+      "valid_node_types": [],
+      "valid_edge_types": [],
+      "hierarchy": {}
+    }
+  }
+}

@@ -1,0 +1,254 @@
+"""ExperimentRunner — compose MeshAgent pipeline from individual features."""
+
+import json
+from pathlib import Path
+from typing import Any, Optional
+
+import jsonlines
+import networkx as nx
+from networkx.readwrite import json_graph
+
+from .graph import GraphManager
+from .constraints import ConstraintStore
+from .llm import LLMEngine
+from .verifier import Verifier
+
+
+class ExperimentRunner:
+    """Orchestrates constraint-guided LLM code generation.
+
+    All features are independently configurable — no hardcoded stages.
+
+    Usage:
+        runner = ExperimentRunner(
+            name="my-experiment",
+            graph=graph_manager,
+            store=constraint_store,
+            engine=llm_engine,
+            golden_answers=Path("data/malt/golden_answers.json"),
+            verifier_config=task_cfg["verifier"],
+            constraint_mode="search", top_k=13,
+            cot=True, verifier=True,
+            exec_debug_loops=3, verifier_debug_loops=1,
+        )
+        runner.run(queries, rounds=2)
+    """
+
+    def __init__(
+        self,
+        name: str,
+        graph: GraphManager,
+        store: ConstraintStore,
+        engine: LLMEngine,
+        golden_answers: Path,
+        verifier_config: dict,
+        *,
+        constraint_mode: str = "search",
+        top_k: int = 13,
+        cot: bool = False,
+        verifier: bool = False,
+        exec_debug_loops: int = 0,
+        verifier_debug_loops: int = 0,
+        output_dir: Optional[Path] = None,
+    ):
+        self.name = name
+        self.graph = graph
+        self.store = store
+        self.engine = engine
+
+        # ── Feature flags ────────────────────────────────────────────
+        self.constraint_mode = constraint_mode   # "all" | "search"
+        self.top_k = top_k
+        self.use_cot = cot
+        self.use_verifier = verifier
+        self.exec_debug_loops = exec_debug_loops
+        self.verifier_debug_loops = verifier_debug_loops
+
+        # ── Task config ──────────────────────────────────────────────
+        self.golden = json.loads(golden_answers.read_text())
+        self.verifier_config = verifier_config
+
+        # ── Constraint cache (for "all" mode) ────────────────────────
+        self._all_constraints: str | None = None
+
+        # ── Output ───────────────────────────────────────────────────
+        self.output_dir = output_dir or Path("logs")
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.log_path = self.output_dir / f"{name}.jsonl"
+
+    # ── Constraint resolution ────────────────────────────────────────
+    def _get_constraints(self, query: str) -> str:
+        if self.constraint_mode == "all":
+            return self.store.get_all()
+        else:
+            return self.store.search(query, top_k=self.top_k)
+
+    # ── Helpers ──────────────────────────────────────────────────────
+    @staticmethod
+    def _compare_outputs(llm_ret: Any, gt_ret: Any) -> bool:
+        if llm_ret is None:
+            return False
+        try:
+            if isinstance(llm_ret, str): llm_ret = json.loads(llm_ret)
+            if isinstance(gt_ret, str):  gt_ret = json.loads(gt_ret)
+        except (json.JSONDecodeError, TypeError):
+            return str(llm_ret) == str(gt_ret)
+
+        if not isinstance(llm_ret, dict) or not isinstance(gt_ret, dict):
+            return json.dumps(llm_ret, sort_keys=True) == json.dumps(gt_ret, sort_keys=True)
+
+        if llm_ret.get("type") != gt_ret.get("type"):
+            return False
+
+        t = llm_ret["type"]
+        if t == "graph":
+            g1 = llm_ret["data"]
+            g2 = gt_ret["data"]
+            if isinstance(g1, nx.Graph): g1 = json_graph.node_link_data(g1)
+            if isinstance(g2, nx.Graph): g2 = json_graph.node_link_data(g2)
+            return json.dumps(g1, sort_keys=True) == json.dumps(g2, sort_keys=True)
+        if t == "text":
+            return str(llm_ret.get("data", "")) == str(gt_ret.get("data", ""))
+        if t in ("list", "table"):
+            return json.dumps(llm_ret.get("data", []), sort_keys=True) == \
+                   json.dumps(gt_ret.get("data", []), sort_keys=True)
+        return False
+
+    def _make_verifier(self, graph=None, output_list=None) -> Verifier:
+        return Verifier(
+            graph=graph, output_list=output_list,
+            valid_node_types=self.verifier_config.get("valid_node_types", []),
+            valid_edge_types=self.verifier_config.get("valid_edge_types", []),
+            hierarchy=self.verifier_config.get("hierarchy", {}),
+        )
+
+    @staticmethod
+    def _extract_graph(ret: Any) -> Optional[nx.DiGraph]:
+        if not isinstance(ret, dict) or ret.get("type") != "graph":
+            return None
+        data = ret["data"]
+        if isinstance(data, nx.Graph):
+            return data
+        if isinstance(data, dict):
+            try: return json_graph.node_link_graph(data)
+            except Exception: return None
+        return None
+
+    # ── Core pipeline ────────────────────────────────────────────────
+    def _run_single_query(self, query: str, golden_code: str) -> dict:
+        result = {
+            "query": query, "passed": False,
+            "is_run_error": False, "is_verifier_failure": False,
+            "exec_debug_count": 0, "verifier_debug_count": 0,
+        }
+
+        constraints = self._get_constraints(query)
+        code = ""
+
+        # ── Generation ──────────────────────────────────────────────
+        if self.use_cot:
+            steps = self.engine.decompose(query)
+            for step_desc in steps:
+                code = self.engine.generate_step(
+                    query, constraints, step_desc, code)
+
+                try:
+                    exec(code, {"__builtins__": __builtins__})
+                    step_ret = eval("process_graph(self.graph.graph)")
+                except Exception:
+                    if self.exec_debug_loops > 0:
+                        err = LLMEngine.parse_execution_error()
+                        code, n = self.engine.self_debug(
+                            query, constraints, code, err,
+                            max_attempts=self.exec_debug_loops)
+                        result["exec_debug_count"] += n
+                        if code is None:
+                            result["is_run_error"] = True
+                            return result
+                        exec(code, {"__builtins__": __builtins__})
+                        step_ret = eval("process_graph(self.graph.graph)")
+                    else:
+                        result["is_run_error"] = True
+                        return result
+
+                if self.use_verifier and step_ret is not None:
+                    g = self._extract_graph(step_ret)
+                    lst = step_ret.get("data") if isinstance(step_ret, dict) else None
+                    v = self._make_verifier(graph=g, output_list=lst)
+                    ok, err = v.evaluate_all()
+                    if not ok and self.verifier_debug_loops > 0:
+                        more = self.store.search(str(err), top_k=2)
+                        code, n = self.engine.self_debug(
+                            query, constraints + " " + more, code, str(err),
+                            max_attempts=self.verifier_debug_loops)
+                        result["verifier_debug_count"] += n
+        else:
+            code = self.engine.generate_step(query, constraints, "",
+                                             previous_code="None")
+
+        # ── Final execution ──────────────────────────────────────────
+        try:
+            exec(code, {"__builtins__": __builtins__})
+            ret = eval("process_graph(self.graph.graph)")
+        except Exception:
+            if self.exec_debug_loops > 0:
+                err = LLMEngine.parse_execution_error()
+                code, n = self.engine.self_debug(
+                    query, constraints, code, err,
+                    max_attempts=self.exec_debug_loops)
+                result["exec_debug_count"] += n
+                if code is None:
+                    result["is_run_error"] = True
+                    return result
+                exec(code, {"__builtins__": __builtins__})
+                ret = eval("process_graph(self.graph.graph)")
+            else:
+                result["is_run_error"] = True
+                return result
+
+        # ── Final verifier ───────────────────────────────────────────
+        if self.use_verifier and ret is not None:
+            g = self._extract_graph(ret)
+            lst = ret.get("data") if isinstance(ret, dict) and ret["type"] in ("list", "table") else None
+            v = self._make_verifier(graph=g, output_list=lst)
+            ok, err = v.evaluate_all()
+            if not ok and self.verifier_debug_loops > 0:
+                more = self.store.search(str(err), top_k=2)
+                code, n = self.engine.self_debug(
+                    query, constraints + " " + more, code, str(err),
+                    max_attempts=self.verifier_debug_loops)
+                result["verifier_debug_count"] += n
+                if code is None:
+                    result["is_verifier_failure"] = True
+                    return result
+                exec(code, {"__builtins__": __builtins__})
+                ret = eval("process_graph(self.graph.graph)")
+            elif not ok:
+                result["is_verifier_failure"] = True
+                return result
+
+        # ── Compare ──────────────────────────────────────────────────
+        exec(golden_code, {"__builtins__": __builtins__})
+        gt_ret = eval("ground_truth_process_graph(self.graph.graph)")
+        result["passed"] = self._compare_outputs(ret, gt_ret)
+        return result
+
+    # ── Batch run ────────────────────────────────────────────────────
+    def run(self, queries: list[dict], rounds: int = 1):
+        total, passed = 0, 0
+        for entry in queries:
+            q_text = entry["query"]
+            if q_text not in self.golden:
+                print(f"  [SKIP] {entry.get('id', '?')} — no golden answer")
+                continue
+            for r in range(rounds):
+                total += 1
+                result = self._run_single_query(q_text, self.golden[q_text])
+                if result["passed"]:
+                    passed += 1
+                status = "PASS" if result["passed"] else (
+                    "RUN_ERR" if result["is_run_error"] else "MISMATCH")
+                print(f"  [{status}] ({r+1}/{rounds}) {entry.get('id', '?')}: {q_text[:70]}...")
+                with jsonlines.open(str(self.log_path), mode="a") as w:
+                    w.write(result)
+        print(f"\n  Accuracy: {passed}/{total} = {100*passed/total:.1f}%")

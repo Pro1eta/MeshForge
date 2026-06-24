@@ -1,0 +1,8 @@
+{
+  "task": "ta",
+  "description": "Traffic Analysis benchmark — 79 queries on communication graphs",
+  "queries": [
+    {"id": "TA_Q1",  "difficulty": "easy",   "type": "text", "query": "How many nodes are in the graph? Return only the number."},
+    {"id": "TA_Q2",  "difficulty": "easy",   "type": "list", "query": "How many nodes and edges are in the graph? Return a list."}
+  ]
+}

@@ -1,0 +1,8 @@
+[project]
+name = "meshforge"
+version = "0.1.0"
+description = "OOP refactoring of MeshAgent — constraint-guided LLM code generation for network management"
+requires-python = ">=3.11"
+
+[project.scripts]
+meshforge = "meshforge.runner:main"
