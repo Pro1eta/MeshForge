@@ -6,7 +6,7 @@
     "cot":                "是否启用 Chain-of-Thought 三步分解 — true: LLM 先将 query 分解为子步骤再逐步生成代码",
     "verifier":           "是否启用不变量验证 — true: LLM 生成代码后执行 MyChecker 校验节点类型/边类型/层级/孤立节点",
     "exec_debug_loops":   "执行错误自修复次数 — 代码 exec() 抛出异常时的最大重试轮数。0=不修复",
-    "shared_debug_loops":  "共享自修复次数 — 设非 null 时覆盖 exec_debug_loops 和 verifier_debug_loops，两类错误共用同一上限（还原论文原代码行为）。设 null 则使用各自独立值",
+    "shared_debug_loops":  "共享自修复总预算 — 设非 null 时两类错误从同一池子消耗。如设 6，exec 用 2 次后 verifier 只剩 4 次。设 null 则用各自独立值",
     "verifier_debug_loops":"约束错误自修复次数 — MyChecker 校验失败时的最大重试轮数。0=不修复",
     "rounds":             "每道 query 重复运行轮数 — 用于消除 LLM 随机性波动，取多轮平均准确率",
     "description":        "实验说明 — 仅供人类阅读，不影响运行"

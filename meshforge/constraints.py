@@ -82,7 +82,7 @@ class ConstraintStore:
         with open(path) as f:
             self._constraints = json.load(f)
         self._all_text = " ".join(
-            c["invariant"] for c in self._constraints
+            c["invariant"].replace("\n", " ") for c in self._constraints
         )
 
     def _build(self, client, vec_path: Path):
@@ -111,6 +111,13 @@ class ConstraintStore:
             raise RuntimeError(
                 "Constraints not loaded. Call ensure_index() first.")
         return self._all_text
+
+    def get_constraints(self) -> list[dict]:
+        """Return the full constraint objects (with validation_test fields)."""
+        if not self._constraints:
+            raise RuntimeError(
+                "Constraints not loaded. Call ensure_index() first.")
+        return self._constraints
 
     def search(self, query: str, top_k: int = 13) -> str:
         """Return top-k constraint texts via vector search (for 'search' mode)."""

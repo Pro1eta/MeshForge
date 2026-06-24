@@ -54,7 +54,8 @@ class GraphManager:
         gm = cls()
         import json
         data = json.loads(path.read_text())
-        G = json_graph.node_link_graph(data)
+        edge_key = "links" if "links" in data else "edges"
+        G = json_graph.node_link_graph(data, edges=edge_key)
         gm._graph = G
         return gm
 

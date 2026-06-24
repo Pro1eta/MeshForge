@@ -7,7 +7,8 @@
   {
     "id": 2,
     "label": "node, type",
-    "invariant": "Each node has a 'type' attribute, in the format of EK_{TYPE}. This is important: 'type' must be a list, can include ['EK_SUPERBLOCK', 'EK_CHASSIS', 'EK_RACK', 'EK_AGG_BLOCK', 'EK_JUPITER', 'EK_PORT', 'EK_SPINEBLOCK', 'EK_PACKET_SWITCH', 'EK_CONTROL_POINT', 'EK_CONTROL_DOMAIN']."
+    "invariant": "Each node has a 'type' attribute, in the format of EK_{TYPE}. This is important: 'type' must be a list, and can include: EK_SUPERBLOCK, EK_CHASSIS, EK_RACK, EK_AGG_BLOCK, EK_JUPITER, EK_PORT, EK_SPINEBLOCK, EK_PACKET_SWITCH, EK_CONTROL_POINT, EK_CONTROL_DOMAIN.",
+    "validator": "02_node_type.py"
   },
   {
     "id": 3,
@@ -17,61 +18,66 @@
   {
     "id": 4,
     "label": "edge, type",
-    "invariant": "Each directed edge also has a 'type' attribute, include RK_CONTAINS, RK_CONTROL."
+    "invariant": "Each directed edge has a 'type' attribute. Valid edge types are RK_CONTAINS (source contains destination) and RK_CONTROLS (source controls destination).",
+    "validator": "04_edge_type.py"
   },
   {
     "id": 5,
     "label": "relationship",
-    "invariant": "You should check relationship based on edge, check name based on node attribute."
+    "invariant": "You should check relationships based on edges, and check names based on node attributes. Do not infer a node's type from its name — always read the 'type' attribute."
   },
   {
     "id": 6,
     "label": "node, add",
-    "invariant": "Adding new nodes need to consider all hierarchy. For example, adding a new switch requires adding it to the corresponding jupiter, aggregation block, and domain. The name to add on each layer can be inferred from new node name string."
+    "invariant": "When adding a new node, you must consider the entire hierarchy. For example, adding a new PACKET_SWITCH requires placing it under the correct AGG_BLOCK, which is under a SUPERBLOCK, which is under a JUPITER. The node name at each layer can be inferred from the new node's name."
   },
   {
     "id": 7,
     "label": "edge, add",
-    "invariant": "When adding new nodes, you should also add edges based on their relationship with existing nodes."
+    "invariant": "When adding new edges, you must consider the existing relationships and constraints. New edges must have a valid 'type' attribute."
   },
   {
     "id": 8,
     "label": "PORT, attribute",
-    "invariant": "Each PORT node has an attribute 'physical_capacity_bps'"
+    "invariant": "Each PORT node has a 'physical_capacity_bps' attribute representing its bandwidth capacity in bits per second.",
+    "validator": "08_port_count.py"
   },
   {
     "id": 9,
     "label": "PORT, name",
-    "invariant": "For example, a PORT node name is ju1.a1.m1.s2c1.p3"
+    "invariant": "Port names are derived from their parent PACKET_SWITCH. For example, ju1.a1.m1.s2c1.p1 is port 1 of switch ju1.a1.m1.s2c1. Port names follow the pattern: {switch_name}.p{port_number}."
   },
   {
     "id": 10,
     "label": "capacity",
-    "invariant": "When calculating capacity of a node, you need to sum the physical_capacity_bps on the PORT of each hierarchy contains in this node."
+    "invariant": "The capacity on a PORT is stored in the 'physical_capacity_bps' attribute. The bandwidth of a component (e.g., PACKET_SWITCH, CHASSIS, AGG_BLOCK) is computed by aggregating the physical_capacity_bps of all PORT nodes under it, following the CONTAINS hierarchy.",
+    "validator": "10_bandwidth.py"
   },
   {
     "id": 11,
     "label": "node, hierarchy",
-    "invariant": "Hierarchy: CHASSIS contains PACKET_SWITCH, JUPITER contains SUPERBLOCK, SUPERBLOCK contains AGG_BLOCK, AGG_BLOCK contains PACKET_SWITCH, PACKET_SWITCH contains PORT"
+    "invariant": "Nodes must follow a strict containment hierarchy via RK_CONTAINS edges. The valid parent-child relationships are:\n  JUPITER contains SPINEBLOCK or SUPERBLOCK\n  SPINEBLOCK contains PACKET_SWITCH\n  SUPERBLOCK contains AGG_BLOCK\n  AGG_BLOCK contains PACKET_SWITCH\n  CHASSIS contains CONTROL_POINT or PACKET_SWITCH\n  CONTROL_POINT contains PACKET_SWITCH\n  RACK contains CHASSIS\n  PACKET_SWITCH contains PORT\n  CONTROL_DOMAIN contains CONTROL_POINT",
+    "validator": "11_hierarchy.py"
   },
   {
     "id": 12,
     "label": "graph, add",
-    "invariant": "When creating a new graph, need to filter nodes and edges with attributes from the original graph."
+    "invariant": "When creating or modifying a graph, ensure no isolated nodes (degree 0) are left behind. Every node must be connected to at least one other node.",
+    "validator": "12_isolated_nodes.py"
   },
   {
     "id": 13,
     "label": "graph, update",
-    "invariant": "When update a graph, always create a graph copy, do not modify the input graph."
+    "invariant": "When updating a graph, make sure no ports or container nodes are orphaned. If you remove a PACKET_SWITCH, you must also remove all PORT nodes connected to it."
   },
   {
     "id": 14,
     "label": "node, attribute",
-    "invariant": "packet switch nodes also have switch location attribute 'switch_loc' in node attribute 'packet_switch_attr'."
+    "invariant": "The 'stage' property of a node is stored as a nested attribute: node_attr{switch_loc {stage: N}}. For example, a node at stage 2 has node_attr{switch_loc {stage: 2}}."
   },
   {
     "id": 15,
     "label": "node, type",
-    "invariant": "To find node based on type, check the name and type list. For example, [node[0] == 'ju1.a1.m1.s2c1' and 'EK_PACKET_SWITCH' in node[1]['type']]."
+    "invariant": "A single node can have multiple types. For example, a node can be simultaneously EK_CHASSIS, EK_PACKET_SWITCH, and EK_CONTROL_POINT. When checking node types, always iterate over the full list."
   }
 ]

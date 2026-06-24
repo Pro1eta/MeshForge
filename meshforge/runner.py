@@ -41,7 +41,7 @@ class ExperimentRunner:
         store: ConstraintStore,
         engine: LLMEngine,
         golden_answers: Path,
-        verifier_config: dict,
+        validators_dir: Path,
         *,
         constraint_mode: str = "search",
         top_k: int = 13,
@@ -49,6 +49,7 @@ class ExperimentRunner:
         verifier: bool = False,
         exec_debug_loops: int = 0,
         verifier_debug_loops: int = 0,
+        shared_debug_loops: int | None = None,
         output_dir: Optional[Path] = None,
     ):
         self.name = name
@@ -57,16 +58,17 @@ class ExperimentRunner:
         self.engine = engine
 
         # ── Feature flags ────────────────────────────────────────────
-        self.constraint_mode = constraint_mode   # "all" | "search"
+        self.constraint_mode = constraint_mode
         self.top_k = top_k
         self.use_cot = cot
         self.use_verifier = verifier
+        self.shared_debug_loops = shared_debug_loops
         self.exec_debug_loops = exec_debug_loops
         self.verifier_debug_loops = verifier_debug_loops
 
         # ── Task config ──────────────────────────────────────────────
         self.golden = json.loads(golden_answers.read_text())
-        self.verifier_config = verifier_config
+        self.validators_dir = validators_dir
 
         # ── Constraint cache (for "all" mode) ────────────────────────
         self._all_constraints: str | None = None
@@ -114,13 +116,8 @@ class ExperimentRunner:
                    json.dumps(gt_ret.get("data", []), sort_keys=True)
         return False
 
-    def _make_verifier(self, graph=None, output_list=None) -> Verifier:
-        return Verifier(
-            graph=graph, output_list=output_list,
-            valid_node_types=self.verifier_config.get("valid_node_types", []),
-            valid_edge_types=self.verifier_config.get("valid_edge_types", []),
-            hierarchy=self.verifier_config.get("hierarchy", {}),
-        )
+    def _make_verifier(self) -> Verifier:
+        return Verifier(self.store.get_constraints(), self.validators_dir)
 
     @staticmethod
     def _extract_graph(ret: Any) -> Optional[nx.DiGraph]:
@@ -145,6 +142,16 @@ class ExperimentRunner:
         constraints = self._get_constraints(query)
         code = ""
 
+        pool = self.shared_debug_loops
+
+        def take(limit: int) -> int:
+            nonlocal pool
+            if pool is not None:
+                taken = min(limit, pool)
+                pool -= taken
+                return taken
+            return limit
+
         # ── Generation ──────────────────────────────────────────────
         if self.use_cot:
             steps = self.engine.decompose(query)
@@ -156,11 +163,12 @@ class ExperimentRunner:
                     exec(code, {"__builtins__": __builtins__})
                     step_ret = eval("process_graph(self.graph.graph)")
                 except Exception:
-                    if self.exec_debug_loops > 0:
+                    limit = take(self.exec_debug_loops)
+                    if limit > 0:
                         err = LLMEngine.parse_execution_error()
                         code, n = self.engine.self_debug(
                             query, constraints, code, err,
-                            max_attempts=self.exec_debug_loops)
+                            max_attempts=limit)
                         result["exec_debug_count"] += n
                         if code is None:
                             result["is_run_error"] = True
@@ -174,14 +182,16 @@ class ExperimentRunner:
                 if self.use_verifier and step_ret is not None:
                     g = self._extract_graph(step_ret)
                     lst = step_ret.get("data") if isinstance(step_ret, dict) else None
-                    v = self._make_verifier(graph=g, output_list=lst)
-                    ok, err = v.evaluate_all()
-                    if not ok and self.verifier_debug_loops > 0:
-                        more = self.store.search(str(err), top_k=2)
-                        code, n = self.engine.self_debug(
-                            query, constraints + " " + more, code, str(err),
-                            max_attempts=self.verifier_debug_loops)
-                        result["verifier_debug_count"] += n
+                    v = self._make_verifier()
+                    ok, err = v.evaluate(graph=g, output_list=lst)
+                    if not ok:
+                        limit = take(self.verifier_debug_loops)
+                        if limit > 0:
+                            more = self.store.search(str(err), top_k=2)
+                            code, n = self.engine.self_debug(
+                                query, constraints + " " + more, code, str(err),
+                                max_attempts=limit)
+                            result["verifier_debug_count"] += n
         else:
             code = self.engine.generate_step(query, constraints, "",
                                              previous_code="None")
@@ -191,11 +201,12 @@ class ExperimentRunner:
             exec(code, {"__builtins__": __builtins__})
             ret = eval("process_graph(self.graph.graph)")
         except Exception:
-            if self.exec_debug_loops > 0:
+            limit = take(self.exec_debug_loops)
+            if limit > 0:
                 err = LLMEngine.parse_execution_error()
                 code, n = self.engine.self_debug(
                     query, constraints, code, err,
-                    max_attempts=self.exec_debug_loops)
+                    max_attempts=limit)
                 result["exec_debug_count"] += n
                 if code is None:
                     result["is_run_error"] = True
@@ -212,20 +223,22 @@ class ExperimentRunner:
             lst = ret.get("data") if isinstance(ret, dict) and ret["type"] in ("list", "table") else None
             v = self._make_verifier(graph=g, output_list=lst)
             ok, err = v.evaluate_all()
-            if not ok and self.verifier_debug_loops > 0:
-                more = self.store.search(str(err), top_k=2)
-                code, n = self.engine.self_debug(
-                    query, constraints + " " + more, code, str(err),
-                    max_attempts=self.verifier_debug_loops)
-                result["verifier_debug_count"] += n
-                if code is None:
+            if not ok:
+                limit = take(self.verifier_debug_loops)
+                if limit > 0:
+                    more = self.store.search(str(err), top_k=2)
+                    code, n = self.engine.self_debug(
+                        query, constraints + " " + more, code, str(err),
+                        max_attempts=limit)
+                    result["verifier_debug_count"] += n
+                    if code is None:
+                        result["is_verifier_failure"] = True
+                        return result
+                    exec(code, {"__builtins__": __builtins__})
+                    ret = eval("process_graph(self.graph.graph)")
+                else:
                     result["is_verifier_failure"] = True
                     return result
-                exec(code, {"__builtins__": __builtins__})
-                ret = eval("process_graph(self.graph.graph)")
-            elif not ok:
-                result["is_verifier_failure"] = True
-                return result
 
         # ── Compare ──────────────────────────────────────────────────
         exec(golden_code, {"__builtins__": __builtins__})

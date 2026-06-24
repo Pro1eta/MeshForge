@@ -79,30 +79,29 @@ def main():
 
     api_key = os.getenv("DEEPSEEK_API_KEY")
     emb_key = os.getenv("DASHSCOPE_API_KEY")
-    emb_url = os.getenv(
-        "DASHSCOPE_EMBEDDING_URL",
-        "https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings",
-    )
+    emb_url = os.getenv("DASHSCOPE_EMBEDDING_URL")
     if not api_key or not emb_key:
         print("ERROR: Set DEEPSEEK_API_KEY and DASHSCOPE_API_KEY in .env")
         sys.exit(1)
 
     shared = exp_cfg.get("shared_debug_loops")
     if shared is not None:
-        exec_debug = verifier_debug = shared
+        exec_debug = exp_cfg.get("exec_debug_loops", shared)
+        verifier_debug = exp_cfg.get("verifier_debug_loops", shared)
     else:
         exec_debug = exp_cfg.get("exec_debug_loops", 0)
         verifier_debug = exp_cfg.get("verifier_debug_loops", 0)
 
-    # ── Print config ──────────────────────────────────────────────────
     print(f"\n{'='*60}")
     print(f"  MeshForge — {task_cfg['name']} / {args.experiment}")
     print(f"  {exp_cfg['description']}")
     print(f"  Constraint: {exp_cfg['constraint_mode']}"
           f"{' (top_k=' + str(exp_cfg['top_k']) + ')' if exp_cfg['top_k'] else ''}")
     print(f"  CoT: {exp_cfg['cot']}  Verifier: {exp_cfg['verifier']}")
-    mode = "shared" if shared is not None else "separate"
-    print(f"  Debug: {mode}  exec={exec_debug}  verifier={verifier_debug}")
+    if shared is not None:
+        print(f"  Debug budget: {shared} total (shared pool)")
+    else:
+        print(f"  Debug: exec={exec_debug}  verifier={verifier_debug} (separate)")
     print(f"  Queries: {len(benchmark['queries'])}  Rounds: {rounds}  "
           f"Model: {args.model}")
     print(f"{'='*60}\n")
@@ -134,13 +133,14 @@ def main():
         store=store,
         engine=engine,
         golden_answers=PROJECT_ROOT / task_cfg["golden_answers"],
-        verifier_config=task_cfg.get("verifier", {}),
+        validators_dir=PROJECT_ROOT / task_cfg.get("validators_dir", f"data/{args.task}/validators"),
         constraint_mode=exp_cfg["constraint_mode"],
         top_k=exp_cfg["top_k"] or 13,
         cot=exp_cfg["cot"],
         verifier=exp_cfg["verifier"],
         exec_debug_loops=exec_debug,
         verifier_debug_loops=verifier_debug,
+        shared_debug_loops=shared,
         output_dir=PROJECT_ROOT / "logs",
     )
     runner.run(benchmark["queries"], rounds=rounds)
