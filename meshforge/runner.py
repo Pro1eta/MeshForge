@@ -26,7 +26,7 @@ class ExperimentRunner:
             store=constraint_store,
             engine=llm_engine,
             golden_answers=Path("data/malt/golden_answers.json"),
-            verifier_config=task_cfg["verifier"],
+            validators_dir=Path("data/malt/validators"),
             constraint_mode="search", top_k=13,
             cot=True, verifier=True,
             exec_debug_loops=3, verifier_debug_loops=1,
