@@ -298,6 +298,7 @@ class ExperimentRunner:
                 status = "PASS" if result["passed"] else (
                     "RUN_ERR" if result["is_run_error"] else "MISMATCH")
                 print(f"  [{status}] ({r+1}/{rounds}) {q_id}: {q_text[:70]}...")
+                result["query_id"] = q_id
+                result["round"] = r + 1
                 self.logger.log_summary(result)
-                self.logger.log_query_summary(result)
         print(f"\n  Accuracy: {passed}/{total} = {100*passed/total:.1f}%")
