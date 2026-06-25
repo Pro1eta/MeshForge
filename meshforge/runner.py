@@ -159,6 +159,8 @@ class ExperimentRunner:
         constraints = self._get_constraints(query)
         code = ""
         ns = self._exec_ns()
+        G = self.graph.graph
+        ns["G"] = G
 
         pool = self.shared_debug_loops
 
@@ -181,7 +183,7 @@ class ExperimentRunner:
 
                 try:
                     exec(code, ns)
-                    step_ret = eval("process_graph(self.graph.graph)", ns)
+                    step_ret = eval("process_graph(G)", ns)
                 except Exception:
                     err_text = LLMEngine.parse_execution_error()
                     self._log_exec(code, err_text)
@@ -197,7 +199,7 @@ class ExperimentRunner:
                             result["is_run_error"] = True
                             return result
                         exec(code, ns)
-                        step_ret = eval("process_graph(self.graph.graph)", ns)
+                        step_ret = eval("process_graph(G)", ns)
                     else:
                         result["is_run_error"] = True
                         return result
@@ -225,7 +227,7 @@ class ExperimentRunner:
         # ── Final execution ──────────────────────────────────────────
         try:
             exec(code, ns)
-            ret = eval("process_graph(self.graph.graph)", ns)
+            ret = eval("process_graph(G)", ns)
         except Exception:
             err_text = LLMEngine.parse_execution_error()
             self._log_exec(code, err_text)
@@ -241,7 +243,7 @@ class ExperimentRunner:
                     result["is_run_error"] = True
                     return result
                 exec(code, ns)
-                ret = eval("process_graph(self.graph.graph)", ns)
+                ret = eval("process_graph(G)", ns)
             else:
                 result["is_run_error"] = True
                 return result
@@ -266,14 +268,14 @@ class ExperimentRunner:
                         result["is_verifier_failure"] = True
                         return result
                     exec(code, ns)
-                    ret = eval("process_graph(self.graph.graph)", ns)
+                    ret = eval("process_graph(G)", ns)
                 else:
                     result["is_verifier_failure"] = True
                     return result
 
         # ── Compare ──────────────────────────────────────────────────
         exec(golden_code, ns)
-        gt_ret = eval("ground_truth_process_graph(self.graph.graph)", ns)
+        gt_ret = eval("ground_truth_process_graph(G)", ns)
         result["passed"] = self._compare_outputs(ret, gt_ret)
         self.logger.log_compare(result["passed"], ret, gt_ret)
         return result
