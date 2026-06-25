@@ -1,17 +1,75 @@
-Generate the Python code needed to process the network graph to answer the user question or request.
+Your task is to write a Python function named `process_graph`. The function takes exactly one argument, `graph_data` (a `networkx` graph), and returns a result based on the user question below.
 
-The network graph data is stored as a networkx graph object. The Python code you generate should be in the form of a function named process_graph that takes a single input argument graph_data and returns a single object return_object. The input argument graph_data will be a networkx graph object with nodes and edges.
+**General Requirements:**
 
-The return_object will be a JSON object with two keys, 'type' and 'data'. The 'type' key should indicate the output format depending on the user query or request. It should be one of 'text', 'list', 'table' or 'graph'.
-The 'data' key should contain the data needed to render the output. If the output type is 'text' then the 'data' key should contain a string. If the output type is 'list' then the 'data' key should contain a list of items.
-If the output type is 'table' then the 'data' key should contain a list of lists where each list represents a row in the table. If the output type is 'graph' then the 'data' key should contain a networkx graph.
-
-Begin! Do NOT include any text after the code block. Strictly generate Python code with the following format:
+- The function must only use `graph_data` as input; it must not depend on any external variables or global state.
+- The function must **not** use `print()`.
+- `networkx` is already imported with the alias `nx` (i.e., the environment has `import networkx as nx`). For any other library you need, you **must** explicitly import it either before the function definition or inside the function body.
+- The return value must be a Python dictionary with two keys: `'type'` and `'data'`.
+  - `'type'` must be one of `'text'`, `'list'`, `'table'`, or `'graph'`, chosen according to the user's question.
+  - `'data'` depends on the chosen type:
+    - `'text'` → a string
+    - `'list'` → a list
+    - `'table'` → a list of lists (two-dimensional), where **the first row must be the column headers**
+    - `'graph'` → a `networkx` graph object (the entire dictionary will not be JSON-serializable in this case)
+- Your response must contain **only** the Python code, with no additional explanations, comments, or extra text. Output strictly in the following format:
 
 Answer:
 ```python
-${{Code that will answer the user question or request}}
+<your code here>
 ```
-Question: {query}
 
-Constraints: {constraints}
+---
+
+**Example 1: No extra import needed**
+
+User question:
+Find the node with the highest degree in the graph, and return a text result in the form "Node X has the highest degree, which is Y".
+
+Additional constraints:
+None.
+
+Expected output:
+Answer:
+```python
+def process_graph(graph_data):
+    degrees = dict(graph_data.degree())
+    max_node = max(degrees, key=degrees.get)
+    max_degree = degrees[max_node]
+    return {
+        'type': 'text',
+        'data': f'Node {max_node} has the highest degree, which is {max_degree}'
+    }
+```
+
+---
+
+**Example 2: Requires an extra import**
+
+User question:
+Compute the mean and standard deviation of the degrees of all nodes, and return the result as text in the format "Mean: X, Standard deviation: Y" (rounded to two decimal places).
+
+Additional constraints:
+Use `numpy` for the calculations.
+
+Expected output:
+Answer:
+```python
+def process_graph(graph_data):
+    import numpy as np
+    degrees = [d for _, d in graph_data.degree()]
+    mean_deg = np.mean(degrees)
+    std_deg = np.std(degrees)
+    return {
+        'type': 'text',
+        'data': f'Mean: {mean_deg:.2f}, Standard deviation: {std_deg:.2f}'
+    }
+```
+
+---
+
+**User Question:** `{query}`
+
+---
+
+**Additional Constraints:** `{constraints}`
