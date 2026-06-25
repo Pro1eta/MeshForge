@@ -12,10 +12,8 @@ Your task is to write a Python function named `process_graph`. The function take
     - `'list'` → a list
     - `'table'` → a list of lists (two-dimensional), where **the first row must be the column headers**
     - `'graph'` → a `networkx` graph object (the entire dictionary will not be JSON-serializable in this case)
-- **Keep the output data simple and direct.** Return exactly what the question asks for — do not wrap results in extra objects, add metadata fields (like `hops`, `rank`, `index`), or include information the user did not request. For example:
-  - If asked for a list of nodes, return a plain list of node names: `["nodeA", "nodeB"]`, NOT `[{"name": "nodeA"}, {"name": "nodeB"}]`.
-  - If asked for a table, include only the columns specified in the question — do not add extra columns.
-  - If asked for a number as text, return `"42"` or `"42.0"` depending on the natural type — avoid unnecessary decimal formatting.
+- **Keep the output data simple and direct.** Return exactly what the question asks for — do not wrap results in extra objects, add metadata fields, or include information the user did not request.
+
 - Your response must contain **only** the Python code, with no additional explanations, comments, or extra text. Output strictly in the following format:
 
 Answer:
