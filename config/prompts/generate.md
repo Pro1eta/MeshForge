@@ -6,9 +6,10 @@ Your task is to write a Python function named `process_graph`. The function take
 - The function must **not** use `print()`.
 - `networkx` is already imported with the alias `nx` (i.e., the environment has `import networkx as nx`). For any other library you need, you **must** explicitly import it either before the function definition or inside the function body.
 - The return value must be a Python dictionary with two keys: `'type'` and `'data'`.
-  - `'type'` must be one of `'text'`, `'list'`, `'table'`, or `'graph'`, chosen according to the user's question.
+  - `'type'` must be one of `'text'`, `'float'`, `'list'`, `'table'`, or `'graph'`, chosen according to the user's question.
   - `'data'` depends on the chosen type:
     - `'text'` → a string
+    - `'float'` → a number (int or float)
     - `'list'` → a list
     - `'table'` → a list of lists (two-dimensional), where **the first row must be the column headers**
     - `'graph'` → a `networkx` graph object (the entire dictionary will not be JSON-serializable in this case)
