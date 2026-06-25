@@ -90,8 +90,17 @@ class ExperimentRunner:
     # ── Helpers ──────────────────────────────────────────────────────
     @staticmethod
     def _exec_ns():
-        """Build the namespace for exec/eval — includes nx and np for golden answers."""
-        return {"__builtins__": __builtins__, "nx": nx, "np": np}
+        """Build the namespace for exec/eval — includes nx, np, and common stdlib helpers."""
+        from collections import defaultdict, deque
+        from copy import deepcopy
+        from itertools import combinations, permutations
+        return {
+            "__builtins__": __builtins__,
+            "nx": nx, "np": np,
+            "defaultdict": defaultdict, "deepcopy": deepcopy,
+            "deque": deque, "combinations": combinations,
+            "permutations": permutations,
+        }
 
     @staticmethod
     def _compare_outputs(llm_ret: Any, gt_ret: Any) -> bool:
