@@ -26,9 +26,16 @@ class PromptStore:
     def cot_summary(self, query: str) -> str:
         return self._fill("cot_summary", query=query)
 
-    def generate(self, query: str, constraints: str, output_type: str = "text") -> str:
+    def generate(self, query: str, constraints: str, output_type: str = "text",
+                 thinking: bool = False) -> str:
+        thinking_instruction = (
+            "**Important:** If you perform any internal reasoning or thinking, you must "
+            "complete it before your final answer. Your final answer must contain **only** "
+            "the Python code in the format specified below — no reasoning, no explanations, "
+            "no extra text.\n\n"
+        ) if thinking else ""
         return self._fill("generate", query=query, constraints=constraints,
-                          output_type=output_type)
+                          output_type=output_type, thinking_instruction=thinking_instruction)
 
     def cot_code(self, query: str, constraints: str, step: str,
                  previous_code: str = "None") -> str:

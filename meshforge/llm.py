@@ -70,7 +70,8 @@ class LLMEngine:
         return self._extract_code(self._call("", prompt))
 
     def generate(self, query: str, constraints: str, output_type: str = "text") -> str:
-        prompt = self.prompts.generate(query, constraints, output_type)
+        prompt = self.prompts.generate(query, constraints, output_type,
+                                       thinking=self.thinking)
         return self._extract_code(self._call("", prompt))
 
     # ── Self-debug ─────────────────────────────────────────────────────

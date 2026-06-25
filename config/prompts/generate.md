@@ -1,7 +1,5 @@
 Your task is to write a Python function named `process_graph`. The function takes exactly one argument, `graph_data` (a `networkx` graph), and returns a result based on the user question below.
-
-**Important:** If you perform any internal reasoning or thinking, you must complete it before your final answer. Your final answer must contain **only** the Python code in the format specified below — no reasoning, no explanations, no extra text.
-
+{thinking_instruction}
 **General Requirements:**
 
 - The function must only use `graph_data` as input; it must not depend on any external variables or global state.
