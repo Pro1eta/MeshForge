@@ -1,18 +1,18 @@
-"""Prompt templates — loaded from individual .txt files in config/prompts/."""
+"""Prompt templates — loaded from .md files in config/prompts/."""
 
 from pathlib import Path
 
 
 class PromptStore:
-    """Loads and formats prompt templates from config/prompts/*.txt.
+    """Loads and formats prompt templates from config/prompts/*.md.
 
-    Each .txt file is a Python format string with placeholders like {query}.
+    Each .md file is a Python format string with placeholders like {query}.
     """
 
     def __init__(self, prompt_dir: Path):
         self._templates = {}
         for f in prompt_dir.iterdir():
-            if f.suffix == ".txt":
+            if f.suffix == ".md":
                 self._templates[f.stem] = f.read_text()
 
     def cot_summary(self, query: str) -> str:
