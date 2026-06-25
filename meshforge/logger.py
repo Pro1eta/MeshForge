@@ -3,25 +3,31 @@
 Directory layout::
 
     logs/{experiment}/
-    ├── summary.jsonl                  # brief per-query PASS/MISMATCH/RUN_ERR
-    ├── Q1_r1/
-    │   ├── 001_generate.json          # metadata (no inline code)
-    │   ├── 001_generate.prompt.md     # readable LLM prompt
-    │   ├── 001_generate.response.md   # LLM response
-    │   ├── 001_generate.code.py       # generated Python code
-    │   ├── 002_exec_error.json
-    │   ├── 002_exec_error.code.py
-    │   ├── 002_exec_error.txt
-    │   ├── 003_self_debug.json
-    │   ├── 003_self_debug.prompt.md
-    │   ├── 003_self_debug.code.py
-    │   ├── 004_verifier.json
-    │   ├── ...
-    │   ├── 999_compare.json
-    │   ├── 999_compare.llm.json
-    │   └── 999_compare.golden.json
-    ├── Q1_r2/
-    ├── Q2_r1/
+    ├── summary.jsonl
+    ├── Q1/                      # one folder per benchmark query
+    │   └── r1/                  # one folder per round
+    │       ├── 001/             # sub-request: LLM generate
+    │       │   ├── meta.json
+    │       │   ├── prompt.md
+    │       │   ├── response.md
+    │       │   └── code.py
+    │       ├── 002/             # sub-request: execution error
+    │       │   ├── meta.json
+    │       │   ├── code.py
+    │       │   └── error.txt
+    │       ├── 003/             # sub-request: self-debug
+    │       │   ├── meta.json
+    │       │   ├── prompt.md
+    │       │   ├── response.md
+    │       │   └── code.py
+    │       ├── 004/             # sub-request: verifier check
+    │       │   └── meta.json
+    │       └── 005/             # sub-request: compare
+    │           ├── meta.json
+    │           ├── llm.json
+    │           └── golden.json
+    ├── Q2/
+    │   └── r1/
     └── ...
 """
 
@@ -45,11 +51,16 @@ class ExperimentLogger:
     # ── Lifecycle ────────────────────────────────────────────────────────
 
     def begin_query(self, query_id: str, round_num: int):
-        self._round_dir = self.exp_dir / f"{query_id}_r{round_num}"
-        self._round_dir.mkdir(parents=True, exist_ok=True)
+        self._round_dir = self.exp_dir / query_id / f"r{round_num}"
         self._seq = 0
 
     # ── Detail logging ───────────────────────────────────────────────────
+
+    def _next_dir(self) -> Path:
+        self._seq += 1
+        d = self._round_dir / f"{self._seq:03d}"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
 
     def log_llm_call(
         self,
@@ -61,9 +72,7 @@ class ExperimentLogger:
         error_type: str = "",
         error_text: str = "",
     ):
-        self._seq += 1
-        prefix = f"{self._seq:03d}_{request_type}"
-
+        d = self._next_dir()
         meta = {
             "seq": self._seq,
             "type": request_type,
@@ -71,56 +80,47 @@ class ExperimentLogger:
             "error_type": error_type,
             "error_text": error_text,
         }
-        (self._round_dir / f"{prefix}.json").write_text(
-            json.dumps(meta, indent=2, ensure_ascii=False))
-
-        (self._round_dir / f"{prefix}.prompt.md").write_text(prompt)
-        (self._round_dir / f"{prefix}.response.md").write_text(response)
+        (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
+        (d / "prompt.md").write_text(prompt)
+        (d / "response.md").write_text(response)
         if code:
-            (self._round_dir / f"{prefix}.code.py").write_text(code)
+            (d / "code.py").write_text(code)
 
     def log_verifier(self, ok: bool, err: str):
-        self._seq += 1
-        entry = {
+        d = self._next_dir()
+        meta = {
             "seq": self._seq,
             "type": "verifier",
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "ok": ok,
             "error": err,
         }
-        (self._round_dir / f"{self._seq:03d}_verifier.json").write_text(
-            json.dumps(entry, indent=2, ensure_ascii=False))
+        (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
 
     def log_exec_error(self, code: str, error: str):
-        self._seq += 1
-        prefix = f"{self._seq:03d}_exec_error"
-
+        d = self._next_dir()
         meta = {
             "seq": self._seq,
             "type": "exec_error",
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "error": error,
         }
-        (self._round_dir / f"{prefix}.json").write_text(
-            json.dumps(meta, indent=2, ensure_ascii=False))
-        (self._round_dir / f"{prefix}.code.py").write_text(code)
-        (self._round_dir / f"{prefix}.txt").write_text(error)
+        (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
+        (d / "code.py").write_text(code)
+        (d / "error.txt").write_text(error)
 
     def log_compare(self, passed: bool, llm_output, golden_output):
-        self._seq += 1
-        prefix = f"{self._seq:03d}_compare"
-
+        d = self._next_dir()
         meta = {
             "seq": self._seq,
             "type": "compare",
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "passed": passed,
         }
-        (self._round_dir / f"{prefix}.json").write_text(
-            json.dumps(meta, indent=2, ensure_ascii=False))
-        (self._round_dir / f"{prefix}.llm.json").write_text(
+        (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
+        (d / "llm.json").write_text(
             json.dumps(_safe_serialize(llm_output), indent=2, ensure_ascii=False))
-        (self._round_dir / f"{prefix}.golden.json").write_text(
+        (d / "golden.json").write_text(
             json.dumps(_safe_serialize(golden_output), indent=2, ensure_ascii=False))
 
     # ── Summary logging ──────────────────────────────────────────────────
