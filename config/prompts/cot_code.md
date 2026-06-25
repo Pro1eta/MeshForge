@@ -7,13 +7,18 @@ The return_object will be a JSON object with two keys, 'type' and 'data'. The 't
 The 'data' key should contain the data needed to render the output. If the output type is 'text' then the 'data' key should contain a string. If the output type is 'list' then the 'data' key should contain a list of items.
 If the output type is 'table' then the 'data' key should contain a list of lists where each list represents a row in the table. If the output type is 'graph' then the 'data' key should contain a networkx graph.
 
+Keep the output data simple and direct. Return exactly what the question asks for — do not wrap results in extra objects or add unrequested metadata fields.
+
 Begin! Do NOT include any text after the code block. Strictly generate Python code with the following format:
 
 Answer:
 ```python
-${{Code that will answer the user question or request}}
+${Code that will answer the user question or request}
 ```
 Question: {query}
+
 Constraints: {constraints}
+
 Step: {step}
+
 Code_from_last_step: {previous_code}
