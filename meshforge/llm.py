@@ -51,6 +51,9 @@ class LLMEngine:
             extra_body={"thinking": {"type": "enabled" if self.thinking else "disabled"}},
         )
         self.last_response = resp.choices[0].message.content or ""
+        if not self.last_response and self.thinking:
+            reasoning = getattr(resp.choices[0].message, "reasoning_content", "")
+            self.last_response = reasoning or ""
         return self.last_response
 
     # ── CoT decomposition ──────────────────────────────────────────────
