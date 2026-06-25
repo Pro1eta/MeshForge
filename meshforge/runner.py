@@ -204,6 +204,7 @@ class ExperimentRunner:
                         if code is None:
                             result["is_run_error"] = True
                             return result
+                        ns["G"] = self.graph.graph.copy()
                         exec(code, ns)
                         step_ret = eval("process_graph(G)", ns)
                     else:
@@ -247,6 +248,7 @@ class ExperimentRunner:
                 if code is None:
                     result["is_run_error"] = True
                     return result
+                ns["G"] = self.graph.graph.copy()
                 exec(code, ns)
                 ret = eval("process_graph(G)", ns)
             else:
@@ -272,6 +274,7 @@ class ExperimentRunner:
                     if code is None:
                         result["is_verifier_failure"] = True
                         return result
+                    ns["G"] = self.graph.graph.copy()
                     exec(code, ns)
                     ret = eval("process_graph(G)", ns)
                 else:
