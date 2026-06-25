@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
-import jsonlines
 import networkx as nx
 import numpy as np
 from networkx.readwrite import json_graph
@@ -13,6 +12,7 @@ from .graph import GraphManager
 from .constraints import ConstraintStore
 from .llm import LLMEngine
 from .verifier import Verifier
+from .logger import ExperimentLogger
 
 
 class ExperimentRunner:
@@ -78,8 +78,7 @@ class ExperimentRunner:
 
         # ── Output ───────────────────────────────────────────────────
         self.output_dir = output_dir or Path("logs")
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.log_path = self.output_dir / f"{name}.jsonl"
+        self.logger = ExperimentLogger(name, self.output_dir)
 
     # ── Constraint resolution ────────────────────────────────────────
     def _get_constraints(self, query: str) -> str:
@@ -140,7 +139,17 @@ class ExperimentRunner:
         return None
 
     # ── Core pipeline ────────────────────────────────────────────────
-    def _run_single_query(self, query: str, golden_code: str) -> dict:
+    def _log_llm(self, rtype: str, code: str = "",
+                  err_type: str = "", err_text: str = ""):
+        self.logger.log_llm_call(
+            rtype, self.engine.last_prompt, self.engine.last_response,
+            code=code, error_type=err_type, error_text=err_text,
+        )
+
+    def _log_exec(self, code: str, error: str):
+        self.logger.log_exec_error(code, error)
+
+    def _run_single_query(self, query: str, golden_code: str, query_id: str = "?") -> dict:
         result = {
             "query": query, "passed": False,
             "is_run_error": False, "is_verifier_failure": False,
@@ -164,20 +173,25 @@ class ExperimentRunner:
         # ── Generation ──────────────────────────────────────────────
         if self.use_cot:
             steps = self.engine.decompose(query)
+            self._log_llm("decompose")
             for step_desc in steps:
                 code = self.engine.generate_step(
                     query, constraints, step_desc, code)
+                self._log_llm("generate", code=code)
 
                 try:
                     exec(code, ns)
                     step_ret = eval("process_graph(self.graph.graph)", ns)
                 except Exception:
+                    err_text = LLMEngine.parse_execution_error()
+                    self._log_exec(code, err_text)
                     limit = take(self.exec_debug_loops)
                     if limit > 0:
-                        err = LLMEngine.parse_execution_error()
+                        err = err_text
                         code, n = self.engine.self_debug(
                             query, constraints, code, err,
                             max_attempts=limit)
+                        self._log_llm("self_debug", code=code, err_text=err)
                         result["exec_debug_count"] += n
                         if code is None:
                             result["is_run_error"] = True
@@ -193,6 +207,7 @@ class ExperimentRunner:
                     lst = step_ret.get("data") if isinstance(step_ret, dict) else None
                     v = self._make_verifier()
                     ok, err = v.evaluate(graph=g, output_list=lst)
+                    self.logger.log_verifier(ok, err)
                     if not ok:
                         limit = take(self.verifier_debug_loops)
                         if limit > 0:
@@ -200,22 +215,27 @@ class ExperimentRunner:
                             code, n = self.engine.self_debug(
                                 query, constraints + " " + more, code, str(err),
                                 max_attempts=limit)
+                            self._log_llm("self_debug", code=code, err_text=str(err))
                             result["verifier_debug_count"] += n
         else:
             code = self.engine.generate_step(query, constraints, "",
                                              previous_code="None")
+            self._log_llm("generate", code=code)
 
         # ── Final execution ──────────────────────────────────────────
         try:
             exec(code, ns)
             ret = eval("process_graph(self.graph.graph)", ns)
         except Exception:
+            err_text = LLMEngine.parse_execution_error()
+            self._log_exec(code, err_text)
             limit = take(self.exec_debug_loops)
             if limit > 0:
-                err = LLMEngine.parse_execution_error()
+                err = err_text
                 code, n = self.engine.self_debug(
                     query, constraints, code, err,
                     max_attempts=limit)
+                self._log_llm("self_debug", code=code, err_text=err)
                 result["exec_debug_count"] += n
                 if code is None:
                     result["is_run_error"] = True
@@ -232,6 +252,7 @@ class ExperimentRunner:
             lst = ret.get("data") if isinstance(ret, dict) and ret["type"] in ("list", "table") else None
             v = self._make_verifier(graph=g, output_list=lst)
             ok, err = v.evaluate_all()
+            self.logger.log_verifier(ok, err)
             if not ok:
                 limit = take(self.verifier_debug_loops)
                 if limit > 0:
@@ -239,6 +260,7 @@ class ExperimentRunner:
                     code, n = self.engine.self_debug(
                         query, constraints + " " + more, code, str(err),
                         max_attempts=limit)
+                    self._log_llm("self_debug", code=code, err_text=str(err))
                     result["verifier_debug_count"] += n
                     if code is None:
                         result["is_verifier_failure"] = True
@@ -253,6 +275,7 @@ class ExperimentRunner:
         exec(golden_code, ns)
         gt_ret = eval("ground_truth_process_graph(self.graph.graph)", ns)
         result["passed"] = self._compare_outputs(ret, gt_ret)
+        self.logger.log_compare(result["passed"], ret, gt_ret)
         return result
 
     # ── Batch run ────────────────────────────────────────────────────
@@ -260,19 +283,21 @@ class ExperimentRunner:
         total, passed = 0, 0
         for entry in queries:
             q_text = entry["query"]
+            q_id = entry.get("id", "?")
             filename = self._golden_map.get(q_text)
             if filename is None:
-                print(f"  [SKIP] {entry.get('id', '?')} — no golden answer")
+                print(f"  [SKIP] {q_id} — no golden answer")
                 continue
             golden_code = (self.golden_dir / filename).read_text()
             for r in range(rounds):
                 total += 1
-                result = self._run_single_query(q_text, golden_code)
+                self.logger.begin_query(q_id, r + 1)
+                result = self._run_single_query(q_text, golden_code, query_id=q_id)
                 if result["passed"]:
                     passed += 1
                 status = "PASS" if result["passed"] else (
                     "RUN_ERR" if result["is_run_error"] else "MISMATCH")
-                print(f"  [{status}] ({r+1}/{rounds}) {entry.get('id', '?')}: {q_text[:70]}...")
-                with jsonlines.open(str(self.log_path), mode="a") as w:
-                    w.write(result)
+                print(f"  [{status}] ({r+1}/{rounds}) {q_id}: {q_text[:70]}...")
+                self.logger.log_summary(result)
+                self.logger.log_query_summary(result)
         print(f"\n  Accuracy: {passed}/{total} = {100*passed/total:.1f}%")

@@ -33,9 +33,12 @@ class LLMEngine:
         self.max_tokens = max_tokens
         self.temperature = temperature
         self.debug_limit = 3
+        self.last_prompt: str = ""
+        self.last_response: str = ""
 
     # ── Low-level call ─────────────────────────────────────────────────
     def _call(self, system: str, user: str) -> str:
+        self.last_prompt = user
         resp = self.client.chat.completions.create(
             model=self.model,
             messages=[
@@ -46,7 +49,8 @@ class LLMEngine:
             max_tokens=self.max_tokens,
             extra_body={"thinking": {"type": "disabled"}},
         )
-        return resp.choices[0].message.content or ""
+        self.last_response = resp.choices[0].message.content or ""
+        return self.last_response
 
     # ── CoT decomposition ──────────────────────────────────────────────
     def decompose(self, query: str) -> list[str]:
