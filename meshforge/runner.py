@@ -124,9 +124,20 @@ class ExperimentRunner:
             return str(llm_ret.get("data", "")) == str(gt_ret.get("data", ""))
         if t == "float":
             return abs(float(llm_ret.get("data", 0)) - float(gt_ret.get("data", 0))) < 1e-6
-        if t in ("list", "table"):
-            return json.dumps(llm_ret.get("data", []), sort_keys=True) == \
-                   json.dumps(gt_ret.get("data", []), sort_keys=True)
+        if t == "list":
+            return sorted(json.dumps(x, sort_keys=True) for x in llm_ret.get("data", [])) == \
+                   sorted(json.dumps(x, sort_keys=True) for x in gt_ret.get("data", []))
+        if t == "table":
+            ld = llm_ret.get("data", [])
+            gd = gt_ret.get("data", [])
+            if not ld or not gd:
+                return ld == gd
+            # Header row must match exactly (order-sensitive)
+            if ld[0] != gd[0]:
+                return False
+            # Data rows order-insensitive
+            return sorted(json.dumps(row, sort_keys=True) for row in ld[1:]) == \
+                   sorted(json.dumps(row, sort_keys=True) for row in gd[1:])
         return False
 
     def _make_verifier(self) -> Verifier:

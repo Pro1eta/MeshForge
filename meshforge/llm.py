@@ -30,9 +30,9 @@ class LLMEngine:
         self.client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com/v1")
         self.prompts = prompt_store
         self.model = model
-        self.max_tokens = max_tokens
         self.temperature = temperature
         self.thinking = thinking
+        self.max_tokens = max_tokens * 3 if thinking else max_tokens
         self.debug_limit = 3
         self.last_prompt: str = ""
         self.last_response: str = ""
