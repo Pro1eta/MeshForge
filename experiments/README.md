@@ -48,7 +48,8 @@ config/prompts/
 ├── generate.md       # 非 CoT 直接生成
 ├── cot_summary.md    # CoT 步骤分解
 ├── cot_code.md       # CoT 单步代码生成
-└── self_debug.md     # 自修复
+├── self_debug.md     # 自修复
+└── planner.md        # 规划（待适配）
 ```
 
 ### 模板引擎改进
@@ -102,24 +103,46 @@ python scripts/archive.py malt_s1 --note "说明"
 
 ## 五、实验结果演变
 
-所有实验为 **malt s1 基线**（全量约束、无 CoT、无验证器、无自修复），1 round：
+以下为 **malt s1 基线**（全量约束、无 CoT、无验证器、无自修复），1 round，4 workers 并行：
 
 | 阶段 | 准确率 | RUN_ERR | 主要变化 |
 |------|--------|---------|---------|
 | 原始实现 | 28.6% | 4 | 原始代码初始状态 |
-| 修复 eval namespace | 38.1% | 2 | `self` 不在 ns → 全部 NameError 修了 |
-| 用户提示词 v1 | 57.1% | **0** | import 指令 + 两个示例 |
-| 用户提示词 v2 | 61.9% | 1 | 精简措辞，去掉冗长例子 |
-| + output_type 注入 | 52.4% | 1 | 明确告知期望输出类型 |
-| + graph copy 修复 | 52.4% | 1 | 自修复重试用干净图 |
+| 修复 eval namespace | 38.1% | 2 | `self` 不在 ns → NameError 修复 |
+| + 用户提示词 v1 | 57.1% | **0** | import 指令 + 两个示例 |
+| + 用户提示词 v2 | 61.9% | 1 | 精简措辞 |
+| + benchmark type 修正 | 52.4% | 1 | Q17/Q18/Q19 type 对齐 golden |
+| + float 类型 | 61.9% | **0** | Q8 text→float，数值容差比较 |
+| + 顺序无关比较 | **66.7%** | 1 | list/table 不检验排序 |
+| **最终** | **66.7%** | 1 | 稳定基线 |
 
-> 注：s1 为单轮运行，结果受 LLM 波动影响，±5% 为正常范围。
+### s3（CoT + 自修复）实验
 
-### 未解决的 MISMATCH 问题
+| 阶段 | 准确率 | 说明 |
+|------|--------|------|
+| 改进 CoT 提示词后 | 未稳定 | `combinations` 等 import 导致崩溃，需改进自修复 |
 
-大部分出现在 Hard 题（Q15-Q21），根因分两类：
-1. **判定太严**：Q8（int vs float 字符串）、Q13/Q17（排序差异）、Q18（格式差异）
-2. **真差异**：Q2/Q15/Q16/Q19/Q21（图结构或输出内容不同）
+### DeepSeek 思考模式
+
+原生思考模式（`--thinking`）在 s1 基线上效果不优于手动提示词（57.1% vs 61.9%）。
+CoT 模式下思考模式默认关闭（避免 CoT 分解 + 思考双重推理浪费 token）。
+
+### 关键改进项
+
+- **float 输出类型**：Q8 新增 `float` 类型，数值容差 1e-6，不再因 int/float 字符串差异误判
+- **顺序无关比较**：`list` 和 `table` 数据行使用 sorted 比较，表头行保持严格匹配
+- **代码提取增强**：`_extract_code` 支持 ` ```python ``` ` 包围和 `Answer:` 前缀
+- **CoT 提示词重写**：以 `generate.md` 为基底，统一 import 指令和输出规范
+- **self_debug 强化**：明确要求"添加缺失的 import"，附带常见遗漏示例
+- **完整 traceback**：`error.txt` 存储完整调用链，替代原始的一行摘要
+
+### 未解决的 MISMATCH 问题（s1 基线）
+
+剩余 6 个 MISMATCH（Q2/Q15/Q16/Q17/Q19/Q21），全部为 Hard 题或图操作题：
+
+- Q2/Q15/Q16/Q21：图结构差异（新增/修改节点与 golden 不一致）
+- Q17：端口移除逻辑差异（31 vs 25 个端口）
+- Q19：表头缺失 + 冗余值类型差异（LLM 有表头/int，golden 无表头/dict）
 
 ---
 
