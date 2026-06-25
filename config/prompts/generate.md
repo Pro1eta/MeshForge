@@ -46,31 +46,32 @@ def process_graph(graph_data):
 
 ---
 
-**Example 2: Requires an extra import**
+**Example 2: List output type with import**
 
 User question:
-Compute the mean and standard deviation of the degrees of all nodes, and return the result as text in the format "Mean: X, Standard deviation: Y" (rounded to two decimal places).
+List all nodes whose degree is greater than 5, sorted by degree descending. Return a list of node names.
 
 Additional constraints:
-Use `numpy` for the calculations.
+Use `numpy` to calculate the threshold.
 
 Expected output:
-Answer:
 ```python
 def process_graph(graph_data):
     import numpy as np
-    degrees = [d for _, d in graph_data.degree()]
-    mean_deg = np.mean(degrees)
-    std_deg = np.std(degrees)
+    degrees = dict(graph_data.degree())
+    threshold = np.percentile(list(degrees.values()), 75)
+    result = [node for node, deg in degrees.items() if deg > threshold]
     return {
-        'type': 'text',
-        'data': f'Mean: {mean_deg:.2f}, Standard deviation: {std_deg:.2f}'
+        'type': 'list',
+        'data': result
     }
 ```
 
 ---
 
 **User Question:** `{query}`
+
+The expected output type for this question is `{output_type}`.
 
 ---
 

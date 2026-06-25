@@ -154,7 +154,8 @@ class ExperimentRunner:
         ql.log_exec_error(code, error)
 
     def _run_single_query(self, ql: QueryLogger, query: str,
-                          golden_code: str, query_id: str = "?") -> dict:
+                          golden_code: str, query_id: str = "?",
+                          output_type: str = "text") -> dict:
         result = {
             "query": query, "passed": False,
             "is_run_error": False, "is_verifier_failure": False,
@@ -225,7 +226,7 @@ class ExperimentRunner:
                             self._log_llm(ql, "self_debug", code=code, err_text=str(err))
                             result["verifier_debug_count"] += n
         else:
-            code = self.engine.generate(query, constraints)
+            code = self.engine.generate(query, constraints, output_type)
             self._log_llm(ql, "generate", code=code)
 
         # ── Final execution ──────────────────────────────────────────
@@ -291,21 +292,23 @@ class ExperimentRunner:
         for entry in queries:
             q_text = entry["query"]
             q_id = entry.get("id", "?")
+            q_type = entry.get("type", "text")
             filename = self._golden_map.get(q_text)
             if filename is None:
                 print(f"  [SKIP] {q_id} — no golden answer")
                 continue
             golden_code = (self.golden_dir / filename).read_text()
             for r in range(rounds):
-                items.append((q_id, q_text, golden_code, r + 1))
+                items.append((q_id, q_text, golden_code, q_type, r + 1))
 
         lock = threading.Lock()
         total = [0]
         passed = [0]
 
-        def run_one(q_id, q_text, golden_code, rnd):
+        def run_one(q_id, q_text, golden_code, q_type, rnd):
             ql = self.logger.query_logger(q_id, rnd)
-            result = self._run_single_query(ql, q_text, golden_code, query_id=q_id)
+            result = self._run_single_query(ql, q_text, golden_code,
+                                            query_id=q_id, output_type=q_type)
             status = "PASS" if result["passed"] else (
                 "RUN_ERR" if result["is_run_error"] else "MISMATCH")
             result["query_id"] = q_id

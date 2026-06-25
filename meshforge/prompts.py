@@ -26,8 +26,9 @@ class PromptStore:
     def cot_summary(self, query: str) -> str:
         return self._fill("cot_summary", query=query)
 
-    def generate(self, query: str, constraints: str) -> str:
-        return self._fill("generate", query=query, constraints=constraints)
+    def generate(self, query: str, constraints: str, output_type: str = "text") -> str:
+        return self._fill("generate", query=query, constraints=constraints,
+                          output_type=output_type)
 
     def cot_code(self, query: str, constraints: str, step: str,
                  previous_code: str = "None") -> str:
