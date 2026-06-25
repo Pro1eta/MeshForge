@@ -81,10 +81,11 @@ class LLMEngine:
         start = text.find("def process_graph")
         if start == -1:
             return text
-        end = text.find("```", text.find("```", start) + 1)
-        if end == -1:
-            return text[start:].strip()
-        return text[start:end].strip()
+        code = text[start:]
+        code = code.rstrip()
+        if code.endswith("```"):
+            code = code[:-3].rstrip()
+        return code
 
     @staticmethod
     def parse_execution_error() -> str:
