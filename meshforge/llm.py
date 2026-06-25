@@ -25,12 +25,14 @@ class LLMEngine:
         model: str = "deepseek-v4-flash",
         max_tokens: int = 4000,
         temperature: float = 0.0,
+        thinking: bool = False,
     ):
         self.client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com/v1")
         self.prompts = prompt_store
         self.model = model
         self.max_tokens = max_tokens
         self.temperature = temperature
+        self.thinking = thinking
         self.debug_limit = 3
         self.last_prompt: str = ""
         self.last_response: str = ""
@@ -46,7 +48,7 @@ class LLMEngine:
             ],
             temperature=self.temperature,
             max_tokens=self.max_tokens,
-            extra_body={"thinking": {"type": "disabled"}},
+            extra_body={"thinking": {"type": "enabled" if self.thinking else "disabled"}},
         )
         self.last_response = resp.choices[0].message.content or ""
         return self.last_response

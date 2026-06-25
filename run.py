@@ -45,6 +45,8 @@ def main():
                    help="LLM model name (default: deepseek-v4-flash)")
     p.add_argument("--list", action="store_true",
                    help="List available experiments and exit")
+    p.add_argument("--thinking", action="store_true",
+                   help="Enable DeepSeek native thinking mode")
     args = p.parse_args()
 
     load_dotenv(PROJECT_ROOT / ".env")
@@ -103,7 +105,8 @@ def main():
     else:
         print(f"  Debug: exec={exec_debug}  verifier={verifier_debug} (separate)")
     print(f"  Queries: {len(benchmark['queries'])}  Rounds: {rounds}  "
-          f"Model: {args.model}")
+          f"Model: {args.model}"
+          f"{' (thinking)' if args.thinking else ''}")
     print(f"{'='*60}\n")
 
     # ── Init components ───────────────────────────────────────────────
@@ -124,7 +127,7 @@ def main():
         constraints_json=PROJECT_ROOT / task_cfg["constraints_json"],
         constraint_vectors=PROJECT_ROOT / task_cfg["constraint_vectors"],
     )
-    engine = LLMEngine(api_key, prompts, model=args.model)
+    engine = LLMEngine(api_key, prompts, model=args.model, thinking=args.thinking)
 
     # ── Run ───────────────────────────────────────────────────────────
     runner = ExperimentRunner(
