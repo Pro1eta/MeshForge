@@ -159,7 +159,7 @@ class ExperimentRunner:
         constraints = self._get_constraints(query)
         code = ""
         ns = self._exec_ns()
-        G = self.graph.graph
+        G = self.graph.graph.copy()
         ns["G"] = G
 
         pool = self.shared_debug_loops
@@ -274,6 +274,7 @@ class ExperimentRunner:
                     return result
 
         # ── Compare ──────────────────────────────────────────────────
+        ns["G"] = self.graph.graph.copy()
         exec(golden_code, ns)
         gt_ret = eval("ground_truth_process_graph(G)", ns)
         result["passed"] = self._compare_outputs(ret, gt_ret)
