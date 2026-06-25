@@ -65,6 +65,10 @@ class LLMEngine:
             query, constraints, step_desc, previous_code)
         return self._extract_code(self._call("", prompt))
 
+    def generate(self, query: str, constraints: str) -> str:
+        prompt = self.prompts.generate(query, constraints)
+        return self._extract_code(self._call("", prompt))
+
     # ── Self-debug ─────────────────────────────────────────────────────
     def self_debug(self, query: str, constraints: str, code: str,
                    error: str, max_attempts: int | None = None

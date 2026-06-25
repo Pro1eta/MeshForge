@@ -224,8 +224,7 @@ class ExperimentRunner:
                             self._log_llm("self_debug", code=code, err_text=str(err))
                             result["verifier_debug_count"] += n
         else:
-            code = self.engine.generate_step(query, constraints, "",
-                                             previous_code="None")
+            code = self.engine.generate(query, constraints)
             self._log_llm("generate", code=code)
 
         # ── Final execution ──────────────────────────────────────────
