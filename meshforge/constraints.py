@@ -81,8 +81,8 @@ class ConstraintStore:
     def _load_constraints(self, path: Path):
         with open(path) as f:
             self._constraints = json.load(f)
-        self._all_text = " ".join(
-            c["invariant"].replace("\n", " ") for c in self._constraints
+        self._all_text = "\n".join(
+            f"{i+1}. {c['invariant']}" for i, c in enumerate(self._constraints)
         )
 
     def _build(self, client, vec_path: Path):
