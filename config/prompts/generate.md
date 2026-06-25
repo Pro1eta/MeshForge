@@ -71,7 +71,7 @@ def process_graph(graph_data):
 
 **User Question:** `{query}`
 
-The expected output type for this question is `{output_type}`.
+The `'type'` field in the return dictionary must be `'{output_type}'`.
 
 ---
 
