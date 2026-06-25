@@ -1,6 +1,8 @@
 """ExperimentRunner — compose MeshAgent pipeline from individual features."""
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Optional
 
@@ -52,6 +54,7 @@ class ExperimentRunner:
         verifier_debug_loops: int = 0,
         shared_debug_loops: int | None = None,
         output_dir: Optional[Path] = None,
+        workers: int = 4,
     ):
         self.name = name
         self.graph = graph
@@ -79,6 +82,7 @@ class ExperimentRunner:
         # ── Output ───────────────────────────────────────────────────
         self.output_dir = output_dir or Path("logs")
         self.logger = ExperimentLogger(name, self.output_dir)
+        self.workers = workers
 
     # ── Constraint resolution ────────────────────────────────────────
     def _get_constraints(self, query: str) -> str:
@@ -283,7 +287,7 @@ class ExperimentRunner:
 
     # ── Batch run ────────────────────────────────────────────────────
     def run(self, queries: list[dict], rounds: int = 1):
-        total, passed = 0, 0
+        items = []
         for entry in queries:
             q_text = entry["query"]
             q_id = entry.get("id", "?")
@@ -293,15 +297,30 @@ class ExperimentRunner:
                 continue
             golden_code = (self.golden_dir / filename).read_text()
             for r in range(rounds):
-                total += 1
-                self.logger.begin_query(q_id, r + 1)
-                result = self._run_single_query(q_text, golden_code, query_id=q_id)
+                items.append((q_id, q_text, golden_code, r + 1))
+
+        lock = threading.Lock()
+        total = [0]
+        passed = [0]
+
+        def run_one(q_id, q_text, golden_code, rnd):
+            self.logger.begin_query(q_id, rnd)
+            result = self._run_single_query(q_text, golden_code, query_id=q_id)
+            status = "PASS" if result["passed"] else (
+                "RUN_ERR" if result["is_run_error"] else "MISMATCH")
+            result["query_id"] = q_id
+            result["round"] = rnd
+            with lock:
+                total[0] += 1
                 if result["passed"]:
-                    passed += 1
-                status = "PASS" if result["passed"] else (
-                    "RUN_ERR" if result["is_run_error"] else "MISMATCH")
-                print(f"  [{status}] ({r+1}/{rounds}) {q_id}: {q_text[:70]}...")
-                result["query_id"] = q_id
-                result["round"] = r + 1
+                    passed[0] += 1
+                print(f"  [{status}] ({rnd}/{rounds}) {q_id}: {q_text[:70]}...")
                 self.logger.log_summary(result)
-        print(f"\n  Accuracy: {passed}/{total} = {100*passed/total:.1f}%")
+
+        with ThreadPoolExecutor(max_workers=self.workers) as executor:
+            futures = [executor.submit(run_one, *item) for item in items]
+            for f in as_completed(futures):
+                f.result()  # propagate any exception
+
+        print(f"\n  Accuracy: {passed[0]}/{total[0]} = "
+              f"{100*passed[0]/total[0]:.1f}%" if total[0] else "\n  No queries run.")
