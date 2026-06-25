@@ -18,5 +18,7 @@
   "How many nodes except from type 'networksecuritygroups' have more than ten links in the graph? Return only the number.": "17.py",
   "Extract all VM type nodes with OS type as 'linux' and their connected nodes with links. Return the new graph.": "18.py",
   "Count network security groups nodes that are related to inbound traffic. Return only the number.": "19.py",
-  "Identify all paths from the network interfaces nodes to virtual networks node with 'name' as 'Subnet-1', and rank them based on the lowest number of hops. networkx is imported as nx. Return a list.": "20.py"
+  "Identify all paths from the network interfaces nodes to virtual networks node with 'name' as 'Subnet-1', and rank them based on the lowest number of hops. networkx is imported as nx. Return a list.": "20.py",
+  "How many virtual networks nodes allow port 26? Return only the number.": "21.py",
+  "For all network security groups nodes with name 'AllowVnetInBound', list all port and rank them based on the priority. Return the port list.": "22.py"
 }
