@@ -117,7 +117,7 @@ def main():
 
     print(f"Graph: {gm.node_count} nodes, {gm.edge_count} edges")
 
-    prompts = PromptStore(CONFIG_DIR / "prompts.json")
+    prompts = PromptStore(CONFIG_DIR / "prompts")
     store = ConstraintStore(emb_key, emb_url,
                             chroma_dir=PROJECT_ROOT / "data/chroma")
     store.ensure_index(

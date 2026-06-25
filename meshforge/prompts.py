@@ -1,14 +1,19 @@
-"""Prompt templates — loaded from external config file."""
+"""Prompt templates — loaded from individual .txt files in config/prompts/."""
 
-import json
 from pathlib import Path
 
 
 class PromptStore:
-    """Loads and formats prompt templates from config/prompts.json."""
+    """Loads and formats prompt templates from config/prompts/*.txt.
 
-    def __init__(self, config_path: Path):
-        self._templates = json.loads(config_path.read_text())
+    Each .txt file is a Python format string with placeholders like {query}.
+    """
+
+    def __init__(self, prompt_dir: Path):
+        self._templates = {}
+        for f in prompt_dir.iterdir():
+            if f.suffix == ".txt":
+                self._templates[f.stem] = f.read_text()
 
     def cot_summary(self, query: str) -> str:
         return self._templates["cot_summary"].format(query=query)
