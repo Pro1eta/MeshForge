@@ -1,7 +1,6 @@
 """LLMEngine — DeepSeek API with self-debug loop."""
 
 import re
-import sys
 import traceback
 from typing import Optional, Tuple
 
@@ -93,11 +92,4 @@ class LLMEngine:
 
     @staticmethod
     def parse_execution_error() -> str:
-        exc_type, ex, tb = sys.exc_info()
-        if tb is None:
-            return str(ex)
-        extracted = traceback.extract_tb(tb)[-1]
-        return (
-            f"{exc_type.__name__}: Exception in line {extracted.lineno}. "
-            f"Message: {ex}"
-        )
+        return traceback.format_exc()
