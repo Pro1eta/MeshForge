@@ -122,6 +122,8 @@ class ExperimentRunner:
             return json.dumps(g1, sort_keys=True) == json.dumps(g2, sort_keys=True)
         if t == "text":
             return str(llm_ret.get("data", "")) == str(gt_ret.get("data", ""))
+        if t == "float":
+            return abs(float(llm_ret.get("data", 0)) - float(gt_ret.get("data", 0))) < 1e-6
         if t in ("list", "table"):
             return json.dumps(llm_ret.get("data", []), sort_keys=True) == \
                    json.dumps(gt_ret.get("data", []), sort_keys=True)

@@ -24,4 +24,4 @@ def ground_truth_process_graph(graph_data):
     # Convert to Mbps
     total_bandwidth_mbps = total_bandwidth_bps / 1e6
 
-    return {'type': 'text', 'data': str(total_bandwidth_mbps)}
+    return {'type': 'float', 'data': total_bandwidth_mbps}

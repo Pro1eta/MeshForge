@@ -9,7 +9,7 @@
     {"id": "Q5",  "difficulty": "easy",   "type": "list",  "query": "Display all CONTROL_DOMAIN that contains at least 3 CONTROL_POINT. Return a list."},
     {"id": "Q6",  "difficulty": "easy",   "type": "graph", "query": "Update all PACKET_SWITCH with node attr packet_switch_attr{switch_loc {stage: 3}} to packet_switch_attr{switch_loc {stage: 5}}. Return the graph."},
     {"id": "Q7",  "difficulty": "easy",   "type": "table", "query": "Find the number of CHASSIS nodes contained in each RACK node? Return a table with headers 'RACK', 'CHASSIS Count'."},
-    {"id": "Q8",  "difficulty": "medium", "type": "text",  "query": "What is the bandwidth on packet switch ju1.a2.m1.s2c2? Output bandwidth unit should be in Mbps. Return only the number."},
+    {"id": "Q8",  "difficulty": "medium", "type": "float", "query": "What is the bandwidth on packet switch ju1.a2.m1.s2c2? Output bandwidth unit should be in Mbps. Return only the number."},
     {"id": "Q9",  "difficulty": "medium", "type": "table", "query": "What is the bandwidth on each AGG_BLOCK? Output bandwidth unit should be in Mbps. Return a table with header 'AGG_BLOCK', 'Bandwidth' on the first row."},
     {"id": "Q10", "difficulty": "medium", "type": "table", "query": "Find the first and the second largest Chassis by capacity on 'ju1.a1.m1'. Output bandwidth unit should be in Mbps. Return a table with header 'Chassis', 'Bandwidth' on the first row."},
     {"id": "Q11", "difficulty": "medium", "type": "text",  "query": "Show the average physical_capacity_bps for all PORT in all PACKET_SWITCH. Return a number in string."},
