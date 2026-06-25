@@ -40,7 +40,7 @@ class ExperimentRunner:
         graph: GraphManager,
         store: ConstraintStore,
         engine: LLMEngine,
-        golden_answers: Path,
+        golden_dir: Path,
         validators_dir: Path,
         *,
         constraint_mode: str = "search",
@@ -67,7 +67,9 @@ class ExperimentRunner:
         self.verifier_debug_loops = verifier_debug_loops
 
         # ── Task config ──────────────────────────────────────────────
-        self.golden = json.loads(golden_answers.read_text())
+        self.golden_dir = golden_dir
+        golden_index = json.loads((golden_dir / "index.json").read_text())
+        self._golden_map: dict[str, str] = golden_index
         self.validators_dir = validators_dir
 
         # ── Constraint cache (for "all" mode) ────────────────────────
@@ -251,12 +253,14 @@ class ExperimentRunner:
         total, passed = 0, 0
         for entry in queries:
             q_text = entry["query"]
-            if q_text not in self.golden:
+            filename = self._golden_map.get(q_text)
+            if filename is None:
                 print(f"  [SKIP] {entry.get('id', '?')} — no golden answer")
                 continue
+            golden_code = (self.golden_dir / filename).read_text()
             for r in range(rounds):
                 total += 1
-                result = self._run_single_query(q_text, self.golden[q_text])
+                result = self._run_single_query(q_text, golden_code)
                 if result["passed"]:
                     passed += 1
                 status = "PASS" if result["passed"] else (

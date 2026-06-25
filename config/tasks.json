@@ -4,7 +4,7 @@
     "description": "Network topology lifecycle management",
     "graph_type": "textproto",
     "graph_path": "data/malt/topology.textproto",
-    "golden_answers": "data/malt/golden_answers.json",
+    "golden_dir": "data/malt/golden",
     "constraints_json": "data/malt/constraints.json",
     "constraint_vectors": "data/malt/constraintVectors.json",
     "validators_dir": "data/malt/validators"
@@ -14,7 +14,7 @@
     "description": "Cloud resource configuration analysis",
     "graph_type": "json",
     "graph_path": "data/crg/graph.json",
-    "golden_answers": "data/crg/golden_answers.json",
+    "golden_dir": "data/crg/golden",
     "constraints_json": "data/crg/constraints.json",
     "constraint_vectors": "data/crg/constraintVectors.json",
     "validators_dir": "data/crg/validators"
@@ -24,7 +24,7 @@
     "description": "Traffic analysis on communication graphs",
     "graph_type": "json",
     "graph_path": "data/ta/graph.json",
-    "golden_answers": "data/ta/golden_answers.json",
+    "golden_dir": "data/ta/golden",
     "constraints_json": "data/ta/constraints.json",
     "constraint_vectors": "data/ta/constraintVectors.json",
     "validators_dir": "data/ta/validators"

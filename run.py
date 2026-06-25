@@ -132,7 +132,7 @@ def main():
         graph=gm,
         store=store,
         engine=engine,
-        golden_answers=PROJECT_ROOT / task_cfg["golden_answers"],
+        golden_dir=PROJECT_ROOT / task_cfg["golden_dir"],
         validators_dir=PROJECT_ROOT / task_cfg.get("validators_dir", f"data/{args.task}/validators"),
         constraint_mode=exp_cfg["constraint_mode"],
         top_k=exp_cfg["top_k"] or 13,
