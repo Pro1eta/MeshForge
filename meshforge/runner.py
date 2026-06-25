@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 import jsonlines
 import networkx as nx
+import numpy as np
 from networkx.readwrite import json_graph
 
 from .graph import GraphManager
@@ -89,6 +90,11 @@ class ExperimentRunner:
 
     # ── Helpers ──────────────────────────────────────────────────────
     @staticmethod
+    def _exec_ns():
+        """Build the namespace for exec/eval — includes nx and np for golden answers."""
+        return {"__builtins__": __builtins__, "nx": nx, "np": np}
+
+    @staticmethod
     def _compare_outputs(llm_ret: Any, gt_ret: Any) -> bool:
         if llm_ret is None:
             return False
@@ -143,6 +149,7 @@ class ExperimentRunner:
 
         constraints = self._get_constraints(query)
         code = ""
+        ns = self._exec_ns()
 
         pool = self.shared_debug_loops
 
@@ -162,8 +169,8 @@ class ExperimentRunner:
                     query, constraints, step_desc, code)
 
                 try:
-                    exec(code, {"__builtins__": __builtins__})
-                    step_ret = eval("process_graph(self.graph.graph)")
+                    exec(code, ns)
+                    step_ret = eval("process_graph(self.graph.graph)", ns)
                 except Exception:
                     limit = take(self.exec_debug_loops)
                     if limit > 0:
@@ -175,8 +182,8 @@ class ExperimentRunner:
                         if code is None:
                             result["is_run_error"] = True
                             return result
-                        exec(code, {"__builtins__": __builtins__})
-                        step_ret = eval("process_graph(self.graph.graph)")
+                        exec(code, ns)
+                        step_ret = eval("process_graph(self.graph.graph)", ns)
                     else:
                         result["is_run_error"] = True
                         return result
@@ -200,8 +207,8 @@ class ExperimentRunner:
 
         # ── Final execution ──────────────────────────────────────────
         try:
-            exec(code, {"__builtins__": __builtins__})
-            ret = eval("process_graph(self.graph.graph)")
+            exec(code, ns)
+            ret = eval("process_graph(self.graph.graph)", ns)
         except Exception:
             limit = take(self.exec_debug_loops)
             if limit > 0:
@@ -213,8 +220,8 @@ class ExperimentRunner:
                 if code is None:
                     result["is_run_error"] = True
                     return result
-                exec(code, {"__builtins__": __builtins__})
-                ret = eval("process_graph(self.graph.graph)")
+                exec(code, ns)
+                ret = eval("process_graph(self.graph.graph)", ns)
             else:
                 result["is_run_error"] = True
                 return result
@@ -236,15 +243,15 @@ class ExperimentRunner:
                     if code is None:
                         result["is_verifier_failure"] = True
                         return result
-                    exec(code, {"__builtins__": __builtins__})
-                    ret = eval("process_graph(self.graph.graph)")
+                    exec(code, ns)
+                    ret = eval("process_graph(self.graph.graph)", ns)
                 else:
                     result["is_verifier_failure"] = True
                     return result
 
         # ── Compare ──────────────────────────────────────────────────
-        exec(golden_code, {"__builtins__": __builtins__})
-        gt_ret = eval("ground_truth_process_graph(self.graph.graph)")
+        exec(golden_code, ns)
+        gt_ret = eval("ground_truth_process_graph(self.graph.graph)", ns)
         result["passed"] = self._compare_outputs(ret, gt_ret)
         return result
 
