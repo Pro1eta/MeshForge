@@ -106,7 +106,7 @@ def main():
         print(f"  Debug: exec={exec_debug}  verifier={verifier_debug} (separate)")
     print(f"  Queries: {len(benchmark['queries'])}  Rounds: {rounds}  "
           f"Model: {args.model}"
-          f"{' (thinking)' if args.thinking else ''}")
+          f"{' (thinking)' if args.thinking and not exp_cfg.get('cot', False) else ''}")
     print(f"{'='*60}\n")
 
     # ── Init components ───────────────────────────────────────────────
@@ -127,7 +127,8 @@ def main():
         constraints_json=PROJECT_ROOT / task_cfg["constraints_json"],
         constraint_vectors=PROJECT_ROOT / task_cfg["constraint_vectors"],
     )
-    engine = LLMEngine(api_key, prompts, model=args.model, thinking=args.thinking)
+    engine = LLMEngine(api_key, prompts, model=args.model,
+                       thinking=args.thinking and not exp_cfg.get("cot", False))
 
     # ── Run ───────────────────────────────────────────────────────────
     runner = ExperimentRunner(

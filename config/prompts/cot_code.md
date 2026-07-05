@@ -1,24 +1,28 @@
-For the given breakdown step, generate the Python code needed to process the network graph to answer the user question or request.
-If there is code available from the last step, you should expand the new code based on it. If there is no code available, just generate from scratch.
+Your task is to extend the Python function `process_graph` for step {step} of answering the user question. The function takes one argument `graph_data` (a `networkx` graph). Build on the previous step's code if available, or start fresh.
 
-The network graph data is stored as a networkx graph object. The Python code you generate should be in the form of a function named process_graph that takes a single input argument graph_data and returns a single object return_object. The input argument graph_data will be a networkx graph object with nodes and edges.
+{thinking_instruction}
+**General Requirements:**
 
-The return_object will be a JSON object with two keys, 'type' and 'data'. The 'type' key should indicate the output format depending on the user query or request. It should be one of 'text', 'float', 'list', 'table' or 'graph'.
-The 'data' key should contain the data needed to render the output. If the output type is 'text' then the 'data' key should contain a string. If the output type is 'float' then the 'data' key should contain a single number. If the output type is 'list' then the 'data' key should contain a list of items.
-If the output type is 'table' then the 'data' key should contain a list of lists where each list represents a row in the table. If the output type is 'graph' then the 'data' key should contain a networkx graph.
+- The function must only use `graph_data` as input; it must not depend on any external variables or global state.
+- The function must **not** use `print()`.
+- `networkx` is already imported with the alias `nx`. For any other library you need, you **must** explicitly import it at the top.
+- The return value must be a Python dictionary with two keys: `'type'` and `'data'`.
+  - `'type'` must be one of `'text'`, `'float'`, `'list'`, `'table'`, or `'graph'`.
+  - `'data'`: string for text, number for float, list for list, list-of-lists (first row = headers) for table, networkx graph for graph.
+- **Keep the output simple and direct.** Do not wrap results in extra objects or add unrequested metadata.
 
-Keep the output data simple and direct. Return exactly what the question asks for — do not wrap results in extra objects or add unrequested metadata fields.
-
-Begin! Do NOT include any text after the code block. Strictly generate Python code with the following format:
+Your response must contain **only** Python code. Output strictly:
 
 Answer:
 ```python
-${Code that will answer the user question or request}
+<your code here>
 ```
-Question: {query}
 
-Constraints: {constraints}
+**Previous step code:**
+```python
+{previous_code}
+```
 
-Step: {step}
+**User Question:** `{query}`
 
-Code_from_last_step: {previous_code}
+**Additional Constraints:** `{constraints}`

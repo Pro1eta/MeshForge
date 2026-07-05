@@ -113,7 +113,7 @@ class ConstraintStore:
         return self._all_text
 
     def get_constraints(self) -> list[dict]:
-        """Return the full constraint objects (with validation_test fields)."""
+        """Return the full constraint objects (with validator filename references)."""
         if not self._constraints:
             raise RuntimeError(
                 "Constraints not loaded. Call ensure_index() first.")

@@ -57,6 +57,7 @@ class LLMEngine:
         return self.last_response
 
     # ── CoT decomposition ──────────────────────────────────────────────
+    # CoT 需要修改一下
     def decompose(self, query: str) -> list[str]:
         response = self._call("", self.prompts.cot_summary(query))
         steps = re.split(r"Step \d+: ", response)
@@ -66,7 +67,7 @@ class LLMEngine:
     def generate_step(self, query: str, constraints: str, step_desc: str,
                       previous_code: str = "None") -> str:
         prompt = self.prompts.cot_code(
-            query, constraints, step_desc, previous_code)
+            query, constraints, step_desc, previous_code, thinking=self.thinking)
         return self._extract_code(self._call("", prompt))
 
     def generate(self, query: str, constraints: str, output_type: str = "text") -> str:
@@ -87,9 +88,17 @@ class LLMEngine:
     # ── Helpers ────────────────────────────────────────────────────────
     @staticmethod
     def _extract_code(text: str) -> str:
+        fence_start = text.find("```python")
+        if fence_start != -1:
+            fence_start = text.find("\n", fence_start) + 1
+            fence_end = text.find("```", fence_start)
+            if fence_end != -1:
+                text = text[fence_start:fence_end]
+        if text.startswith("Answer:"):
+            text = text[text.find("\n") + 1:]
         start = text.find("def process_graph")
         if start == -1:
-            return text
+            return text.strip()
         code = text[start:]
         code = code.rstrip()
         if code.endswith("```"):

@@ -1,6 +1,8 @@
 Your task is to write a Python function named `process_graph`. The function takes exactly one argument, `graph_data` (a `networkx` graph), and returns a result based on the user question below.
+
 {thinking_instruction}
-**General Requirements:**
+
+## General Requirements
 
 - The function must only use `graph_data` as input; it must not depend on any external variables or global state.
 - The function must **not** use `print()`.
@@ -15,14 +17,14 @@ Your task is to write a Python function named `process_graph`. The function take
     - `'graph'` → a `networkx` graph object (the entire dictionary will not be JSON-serializable in this case)
 - **Keep the output data simple and direct.** Return exactly what the question asks for — do not wrap results in extra objects, add metadata fields, or include information the user did not request.
 
-- Your response must contain **only** the Python code, with no additional explanations, comments, or extra text. Output strictly in the following format:
+- Your response must contain **only** the Python code, with no additional explanations, comments, or extra text. Output **strictly** in the following format:
 
 Answer:
 ```python
 <your code here>
 ```
 
----
+## Example
 
 **Example 1: No extra import needed**
 
@@ -33,6 +35,7 @@ Additional constraints:
 None.
 
 Expected output:
+
 Answer:
 ```python
 def process_graph(graph_data):
@@ -56,6 +59,8 @@ Additional constraints:
 Use `numpy` to calculate the threshold.
 
 Expected output:
+
+Answer:
 ```python
 def process_graph(graph_data):
     import numpy as np
@@ -68,12 +73,10 @@ def process_graph(graph_data):
     }
 ```
 
----
+## Back to Your Task
 
 **User Question:** `{query}`
 
-The `'type'` field in the return dictionary must be `'{output_type}'`.
-
----
+The `'type'` field in the return dictionary **must** be `'{output_type}'`.
 
 **Additional Constraints:** `{constraints}`

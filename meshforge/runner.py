@@ -94,8 +94,9 @@ class ExperimentRunner:
     # ── Helpers ──────────────────────────────────────────────────────
     @staticmethod
     def _exec_ns():
-        """Build the namespace for exec/eval — includes nx and np for golden answers."""
-        return {"__builtins__": __builtins__, "nx": nx, "np": np}
+        """Build the namespace for exec/eval — includes nx, np, json for golden answers."""
+        import json as _json
+        return {"__builtins__": __builtins__, "nx": nx, "np": np, "json": _json}
 
     @staticmethod
     def _compare_outputs(llm_ret: Any, gt_ret: Any) -> bool:
