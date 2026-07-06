@@ -2,7 +2,7 @@
 
 import re
 import traceback
-from typing import Optional, Tuple
+
 
 from openai import OpenAI
 
@@ -77,13 +77,14 @@ class LLMEngine:
 
     # ── Self-debug ─────────────────────────────────────────────────────
     def self_debug(self, query: str, constraints: str, code: str,
-                   error: str, max_attempts: int | None = None
-                   ) -> Tuple[Optional[str], int]:
-        limit = max_attempts if max_attempts is not None else self.debug_limit
-        for _ in range(limit):
-            prompt = self.prompts.self_debug(query, constraints, code, error)
-            code = self._extract_code(self._call("", prompt))
-        return code, limit
+                   error: str) -> str:
+        """Make a single LLM call to fix the given code based on the error.
+
+        Callers are responsible for the retry loop:
+        debug → test → if still failing, debug again (with fresh error).
+        """
+        prompt = self.prompts.self_debug(query, constraints, code, error)
+        return self._extract_code(self._call("", prompt))
 
     # ── Helpers ────────────────────────────────────────────────────────
     @staticmethod

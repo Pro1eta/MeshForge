@@ -179,18 +179,39 @@ class ExperimentRunner:
         constraints = self._get_constraints(query)
         code = ""
         ns = self._exec_ns()
+        # 避免污染
         G = self.graph.graph.copy()
         ns["G"] = G
 
         pool = self.shared_debug_loops
+        remaining_exec = self.exec_debug_loops
+        remaining_verifier = self.verifier_debug_loops
 
-        def take(limit: int) -> int:
-            nonlocal pool
+        def can_debug_exec() -> bool:
+            """Try to consume 1 from exec debug budget. Returns True if available."""
+            nonlocal pool, remaining_exec
             if pool is not None:
-                taken = min(limit, pool)
-                pool -= taken
-                return taken
-            return limit
+                if pool <= 0:
+                    return False
+                pool -= 1
+                return True
+            if remaining_exec <= 0:
+                return False
+            remaining_exec -= 1
+            return True
+
+        def can_debug_verifier() -> bool:
+            """Try to consume 1 from verifier debug budget. Returns True if available."""
+            nonlocal pool, remaining_verifier
+            if pool is not None:
+                if pool <= 0:
+                    return False
+                pool -= 1
+                return True
+            if remaining_verifier <= 0:
+                return False
+            remaining_verifier -= 1
+            return True
 
         # ── Generation ──────────────────────────────────────────────
         if self.use_cot:
@@ -207,23 +228,24 @@ class ExperimentRunner:
                 except Exception:
                     err_text = LLMEngine.parse_execution_error()
                     self._log_exec(ql, code, err_text)
-                    limit = take(self.exec_debug_loops)
-                    if limit > 0:
-                        err = err_text
-                        code, n = self.engine.self_debug(
-                            query, constraints, code, err,
-                            max_attempts=limit)
-                        self._log_llm(ql, "self_debug", code=code, err_text=err)
-                        result["exec_debug_count"] += n
-                        if code is None:
-                            result["is_run_error"] = True
-                            return result
+                    while can_debug_exec():
+                        code = self.engine.self_debug(
+                            query, constraints, code, err_text)
+                        result["exec_debug_count"] += 1
+                        self._log_llm(ql, "self_debug", code=code,
+                                      err_text=err_text)
                         ns["G"] = self.graph.graph.copy()
-                        exec(code, ns)
-                        step_ret = eval("process_graph(G)", ns)
+                        try:
+                            exec(code, ns)
+                            step_ret = eval("process_graph(G)", ns)
+                            break  # success, exit debug loop
+                        except Exception:
+                            err_text = LLMEngine.parse_execution_error()
+                            self._log_exec(ql, code, err_text)
                     else:
                         result["is_run_error"] = True
                         return result
+        
 
                 if self.use_verifier and step_ret is not None:
                     g = self._extract_graph(step_ret)
@@ -232,14 +254,25 @@ class ExperimentRunner:
                     ok, err = v.evaluate(graph=g, output_list=lst)
                     ql.log_verifier(ok, err)
                     if not ok:
-                        limit = take(self.verifier_debug_loops)
-                        if limit > 0:
+                        while can_debug_verifier():
                             more = self.store.search(str(err), top_k=2)
-                            code, n = self.engine.self_debug(
-                                query, constraints + " " + more, code, str(err),
-                                max_attempts=limit)
-                            self._log_llm(ql, "self_debug", code=code, err_text=str(err))
-                            result["verifier_debug_count"] += n
+                            code = self.engine.self_debug(
+                                query, constraints + " " + more, code,
+                                str(err))
+                            result["verifier_debug_count"] += 1
+                            self._log_llm(ql, "self_debug", code=code,
+                                          err_text=str(err))
+                            ns["G"] = self.graph.graph.copy()
+                            exec(code, ns)
+                            step_ret = eval("process_graph(G)", ns)
+                            g = self._extract_graph(step_ret)
+                            lst = (step_ret.get("data")
+                                   if isinstance(step_ret, dict) else None)
+                            v = self._make_verifier()
+                            ok, err = v.evaluate(graph=g, output_list=lst)
+                            ql.log_verifier(ok, err)
+                            if ok:
+                                break
         else:
             code = self.engine.generate(query, constraints, output_type)
             self._log_llm(ql, "generate", code=code)
@@ -251,20 +284,20 @@ class ExperimentRunner:
         except Exception:
             err_text = LLMEngine.parse_execution_error()
             self._log_exec(ql, code, err_text)
-            limit = take(self.exec_debug_loops)
-            if limit > 0:
-                err = err_text
-                code, n = self.engine.self_debug(
-                    query, constraints, code, err,
-                    max_attempts=limit)
-                self._log_llm(ql, "self_debug", code=code, err_text=err)
-                result["exec_debug_count"] += n
-                if code is None:
-                    result["is_run_error"] = True
-                    return result
+            while can_debug_exec():
+                code = self.engine.self_debug(
+                    query, constraints, code, err_text)
+                result["exec_debug_count"] += 1
+                self._log_llm(ql, "self_debug", code=code,
+                              err_text=err_text)
                 ns["G"] = self.graph.graph.copy()
-                exec(code, ns)
-                ret = eval("process_graph(G)", ns)
+                try:
+                    exec(code, ns)
+                    ret = eval("process_graph(G)", ns)
+                    break  # success
+                except Exception:
+                    err_text = LLMEngine.parse_execution_error()
+                    self._log_exec(ql, code, err_text)
             else:
                 result["is_run_error"] = True
                 return result
@@ -272,25 +305,32 @@ class ExperimentRunner:
         # ── Final verifier ───────────────────────────────────────────
         if self.use_verifier and ret is not None:
             g = self._extract_graph(ret)
-            lst = ret.get("data") if isinstance(ret, dict) and ret["type"] in ("list", "table") else None
-            v = self._make_verifier(graph=g, output_list=lst)
-            ok, err = v.evaluate_all()
+            lst = (ret.get("data")
+                   if isinstance(ret, dict)
+                   and ret["type"] in ("list", "table") else None)
+            v = self._make_verifier()
+            ok, err = v.evaluate(graph=g, output_list=lst)
             ql.log_verifier(ok, err)
             if not ok:
-                limit = take(self.verifier_debug_loops)
-                if limit > 0:
+                while can_debug_verifier():
                     more = self.store.search(str(err), top_k=2)
-                    code, n = self.engine.self_debug(
-                        query, constraints + " " + more, code, str(err),
-                        max_attempts=limit)
-                    self._log_llm(ql, "self_debug", code=code, err_text=str(err))
-                    result["verifier_debug_count"] += n
-                    if code is None:
-                        result["is_verifier_failure"] = True
-                        return result
+                    code = self.engine.self_debug(
+                        query, constraints + " " + more, code, str(err))
+                    result["verifier_debug_count"] += 1
+                    self._log_llm(ql, "self_debug", code=code,
+                                  err_text=str(err))
                     ns["G"] = self.graph.graph.copy()
                     exec(code, ns)
                     ret = eval("process_graph(G)", ns)
+                    g = self._extract_graph(ret)
+                    lst = (ret.get("data")
+                           if isinstance(ret, dict)
+                           and ret["type"] in ("list", "table") else None)
+                    v = self._make_verifier()
+                    ok, err = v.evaluate(graph=g, output_list=lst)
+                    ql.log_verifier(ok, err)
+                    if ok:
+                        break
                 else:
                     result["is_verifier_failure"] = True
                     return result
