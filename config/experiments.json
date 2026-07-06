@@ -32,6 +32,16 @@
     "rounds": 2,
     "description": "Query-specific constraints — dynamic retrieval, no CoT"
   },
+  "s2v": {
+    "constraint_mode": "search",
+    "top_k": 9,
+    "cot": false,
+    "verifier": true,
+    "exec_debug_loops": 3,
+    "verifier_debug_loops": 2,
+    "rounds": 2,
+    "description": "s2 + verifier + self-repair (no CoT) — exec retry 3x, verifier retry 2x"
+  },
   "s3": {
     "constraint_mode": "search",
     "top_k": 10,

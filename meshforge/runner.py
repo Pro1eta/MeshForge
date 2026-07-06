@@ -54,7 +54,7 @@ class ExperimentRunner:
         verifier_debug_loops: int = 0,
         shared_debug_loops: int | None = None,
         output_dir: Optional[Path] = None,
-        workers: int = 4,
+        workers: int = 40,
     ):
         self.name = name
         self.graph = graph
