@@ -28,9 +28,19 @@ class PromptStore:
         if not thinking:
             return ""
         return (
-            "**Important:** If you perform any internal reasoning or thinking, you must "
-            "complete it before your final anwser. Your final answer must contain **only** "
-            "the Python code in the format specified below — no reasoning, no explanations, "
+            "Before writing code, reason through these steps internally:\n\n"
+            "1. **Understand the query** — what is the goal, "
+            "what output type is expected?\n\n"
+            "2. **Check constraints** — which rules apply to this query?\n\n"
+            "3. **Plan the algorithm** — choose the simplest, most direct "
+            "approach that works. Prefer straightforward checks over "
+            "complex heuristics.\n\n"
+            "4. **Self-check** — does the code respect all constraints? "
+            "Handle edge cases? Match the output format exactly?\n"
+            "   If you find an issue, go back to step 3 and revise.\n\n"
+            "Complete all reasoning internally. "
+            "Your final answer must contain **only** the Python code "
+            "in the specified format — no reasoning, no explanations, "
             "no extra text.\n\n"
         )
 
@@ -43,6 +53,27 @@ class PromptStore:
                           output_type=output_type,
                           thinking_instruction=self._think(thinking))
 
+    def generate_system_user(self, query: str, constraints: str,
+                             output_type: str = "text",
+                             thinking: bool = False,
+                             recon_result: str = "") -> tuple[str, str]:
+        """Return (system_prompt, user_prompt) for split system/user mode."""
+        system = self._fill("generate_system",
+                            thinking_instruction=self._think(thinking))
+        user = self._fill("generate_user",
+                          query=query,
+                          constraints=constraints,
+                          output_type=output_type,
+                          recon_result=recon_result)
+        return system, user
+
+    def recon_system_user(self, query: str, constraints: str
+                          ) -> tuple[str, str]:
+        """Return (system_prompt, user_prompt) for reconnaissance mode."""
+        system = self._fill("recon_system", thinking_instruction="")
+        user = self._fill("recon_user", query=query, constraints=constraints)
+        return system, user
+
     def cot_code(self, query: str, constraints: str, step: str,
                  previous_code: str = "None", thinking: bool = False) -> str:
         return self._fill("cot_code", query=query, constraints=constraints,
@@ -50,7 +81,11 @@ class PromptStore:
                           thinking_instruction=self._think(thinking))
 
     def self_debug(self, query: str, constraints: str, code: str,
-                   error: str, thinking: bool = False) -> str:
-        return self._fill("self_debug", query=query, constraints=constraints,
-                          code=code, error=error,
-                          thinking_instruction=self._think(thinking))
+                   error: str, thinking: bool = False) -> tuple[str, str]:
+        """Return (system_prompt, user_prompt) for self-debug mode."""
+        system = self._fill("self_debug_system",
+                            thinking_instruction=self._think(thinking))
+        user = self._fill("self_debug_user",
+                          query=query, constraints=constraints,
+                          code=code, error=error)
+        return system, user

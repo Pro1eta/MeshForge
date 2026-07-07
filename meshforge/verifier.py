@@ -26,7 +26,8 @@ class Verifier:
             if not filename:
                 continue
             mod = self._load(validators_dir / filename, f"validator_{c['id']}")
-            self._checks.append((c["id"], c["label"], mod.check))
+            self._checks.append((c["id"], c["label"],
+                                 c.get("invariant", ""), mod.check))
 
     @staticmethod
     def _load(path: Path, name: str):
@@ -38,9 +39,10 @@ class Verifier:
 
     def evaluate(self, graph=None, output_list=None
                  ) -> Tuple[bool, str]:
-        for cid, label, check_fn in self._checks:
+        g = graph.copy() if graph is not None else None
+        for cid, label, invariant, check_fn in self._checks:
             try:
-                check_fn(graph=graph, output_list=output_list)
+                check_fn(graph=g, output_list=output_list)
             except Exception as e:
-                return False, f"[{cid} {label}] {e}"
+                return False, f"[{cid} {label}] {e}\n  Rule: {invariant}"
         return True, ""

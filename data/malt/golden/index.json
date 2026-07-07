@@ -88,5 +88,7 @@
   "What are the other ports on the switch that has the port ju1.a1.m1.s2c1.p10? Return a list.": "87.py",
   "For each superblock, tell me the numbers of agg blocks, packet switches and ports. Return a list.": "88.py",
   "Attach an attribute called capacity fraction to each of the port type node in the graph whose value is the fraction of their capacity relative to the total capacity of all ports in that switch. Return the updated graph.": "89.py",
-  "Divide the nodes into clusters using louvain communities algorithm. Add the cluster index as a node attrbute called 'Louvain Communities ClusterID'. Return the updated graph.": "90.py"
+  "Divide the nodes into clusters using louvain communities algorithm. Add the cluster index as a node attrbute called 'Louvain Communities ClusterID'. Return the updated graph.": "90.py",
+  "Analyze the redundancy level of each SUPERBLOCK node, by calculating the number of alternative paths between pairs of CHASSIS nodes directly contained by that SUPERBLOCK.": "19.py",
+  "Analyze the redundancy level of each SUPERBLOCK node, by calculating the number of alternative paths between pairs of CHASSIS nodes that are immediate out-neighbors of that SUPERBLOCK via a single RK_CONTAINS edge.": "19.py"
 }

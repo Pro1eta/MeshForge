@@ -29,7 +29,9 @@ def check(graph=None, output_list=None):
             for s in source_types
         )
         if not ok:
+            valid = {st: HIERARCHY.get(st, []) for st in source_types}
             raise ValueError(
                 f"Hierarchy violation: ({u}, {v}) "
-                f"source={source_types} target={target_types}"
+                f"source={source_types} target={target_types}. "
+                f"Valid children for source: {valid}"
             )

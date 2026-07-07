@@ -4,12 +4,14 @@ def ground_truth_process_graph(graph_data):
 
     # Create a new node for the packet_switch 'ju1.a1.m1.s4c7'
     packet_switch_node = 'ju1.a1.m1.s4c7'
-    graph_copy.add_node(packet_switch_node, type=['EK_PACKET_SWITCH'])
+    graph_copy.add_node(packet_switch_node, name=packet_switch_node,
+                        type=['EK_PACKET_SWITCH'])
 
     # Add ports to the packet_switch
     for i in range(1, 6):
         port_node = packet_switch_node + '.p' + str(i)
-        graph_copy.add_node(port_node, type=['EK_PORT'], physical_capacity_bps=1000)
+        graph_copy.add_node(port_node, name=port_node,
+                            type=['EK_PORT'], physical_capacity_bps=1000)
         graph_copy.add_edge(packet_switch_node, port_node, type='RK_CONTAINS')
 
     # Add the packet_switch to the corresponding jupiter, aggregation block, and domain

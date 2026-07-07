@@ -146,6 +146,7 @@ def main():
         verifier_debug_loops=verifier_debug,
         shared_debug_loops=shared,
         output_dir=PROJECT_ROOT / "logs",
+        enable_recon=exp_cfg.get("enable_recon", False),
     )
     runner.run(benchmark["queries"], rounds=rounds)
 

@@ -41,6 +41,7 @@ class QueryLogger:
     def log_llm_call(
         self, request_type: str, prompt: str, response: str, *,
         code: str = "", error_type: str = "", error_text: str = "",
+        reasoning: str = "",
     ):
         d = self._next_dir()
         meta = {
@@ -51,6 +52,8 @@ class QueryLogger:
         (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
         (d / "prompt.md").write_text(prompt)
         (d / "response.md").write_text(response)
+        if reasoning:
+            (d / "reasoning.md").write_text(reasoning)
         if code:
             (d / "code.py").write_text(code)
 
@@ -106,13 +109,19 @@ class ExperimentLogger:
                 w.write(entry)
 
 
+def _safe_key(obj):
+    if isinstance(obj, (str, int, float, bool, type(None))):
+        return obj
+    return str(obj)
+
+
 def _safe_serialize(obj):
     if obj is None:
         return None
     if isinstance(obj, (str, int, float, bool)):
         return obj
     if isinstance(obj, dict):
-        return {k: _safe_serialize(v) for k, v in obj.items()}
+        return {_safe_key(k): _safe_serialize(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [_safe_serialize(v) for v in obj]
     try:

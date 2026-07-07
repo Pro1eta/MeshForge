@@ -55,6 +55,8 @@ class ExperimentRunner:
         shared_debug_loops: int | None = None,
         output_dir: Optional[Path] = None,
         workers: int = 40,
+        exec_timeout: int | None = None,
+        enable_recon: bool = False,
     ):
         self.name = name
         self.graph = graph
@@ -69,6 +71,8 @@ class ExperimentRunner:
         self.shared_debug_loops = shared_debug_loops
         self.exec_debug_loops = exec_debug_loops
         self.verifier_debug_loops = verifier_debug_loops
+        self.exec_timeout = exec_timeout
+        self.enable_recon = enable_recon
 
         # ── Task config ──────────────────────────────────────────────
         self.golden_dir = golden_dir
@@ -99,6 +103,36 @@ class ExperimentRunner:
         return {"__builtins__": __builtins__, "nx": nx, "np": np, "json": _json}
 
     @staticmethod
+    def _safe_exec(code: str, ns: dict, timeout: int | None = None):
+        """Compile-check then exec. When timeout is set, runs in daemon thread with limit."""
+        try:
+            compile(code, "<string>", "exec")
+        except SyntaxError as e:
+            raise SyntaxError(f"Syntax error in generated code: {e}") from e
+
+        if timeout is None:
+            exec(code, ns)
+            return
+
+        error: list = [None]
+        done = threading.Event()
+
+        def _run():
+            try:
+                exec(code, ns)
+            except Exception as e:
+                error[0] = e
+            done.set()
+
+        t = threading.Thread(target=_run, daemon=True)
+        t.start()
+        if not done.wait(timeout=timeout):
+            raise TimeoutError(
+                f"Code execution timed out after {timeout}s")
+        if error[0] is not None:
+            raise error[0]
+
+    @staticmethod
     def _compare_outputs(llm_ret: Any, gt_ret: Any) -> bool:
         if llm_ret is None:
             return False
@@ -122,7 +156,12 @@ class ExperimentRunner:
             if isinstance(g2, nx.Graph): g2 = json_graph.node_link_data(g2)
             return json.dumps(g1, sort_keys=True) == json.dumps(g2, sort_keys=True)
         if t == "text":
-            return str(llm_ret.get("data", "")) == str(gt_ret.get("data", ""))
+            llm_data = str(llm_ret.get("data", ""))
+            gt_data = str(gt_ret.get("data", ""))
+            try:
+                return abs(float(llm_data) - float(gt_data)) < 1e-6
+            except (ValueError, TypeError):
+                return llm_data == gt_data
         if t == "float":
             return abs(float(llm_ret.get("data", 0)) - float(gt_ret.get("data", 0))) < 1e-6
         if t == "list":
@@ -157,11 +196,13 @@ class ExperimentRunner:
         return None
 
     # ── Core pipeline ────────────────────────────────────────────────
-    def _log_llm(self, ql: QueryLogger, rtype: str, code: str = "",
-                  err_type: str = "", err_text: str = ""):
+    def _log_llm(self, ql: QueryLogger, rtype: str, prompt: str,
+                  response: str, reasoning: str = "",
+                  code: str = "", err_type: str = "", err_text: str = ""):
         ql.log_llm_call(
-            rtype, self.engine.last_prompt, self.engine.last_response,
+            rtype, prompt, response,
             code=code, error_type=err_type, error_text=err_text,
+            reasoning=reasoning,
         )
 
     def _log_exec(self, ql: QueryLogger, code: str, error: str):
@@ -213,30 +254,53 @@ class ExperimentRunner:
             remaining_verifier -= 1
             return True
 
+        # ── Reconnaissance ───────────────────────────────────────────
+        recon_result = ""
+        if self.enable_recon:
+            try:
+                recon_code, recon_prompt, recon_resp, recon_reasoning = \
+                    self.engine.recon(query, constraints)
+                self._log_llm(ql, "recon", recon_prompt, recon_resp,
+                              recon_reasoning, code=recon_code)
+                ns["G"] = self.graph.graph.copy()
+                self._safe_exec(recon_code, ns, timeout=180)
+                recon_ret = eval("process_graph(G)", ns)
+                if isinstance(recon_ret, dict) and recon_ret.get("type") == "text":
+                    recon_text = str(recon_ret.get("data", "")).strip()
+                    if recon_text:
+                        recon_result = (
+                            "## Reconnaissance\n\n"
+                            "The following is factual information about the graph, "
+                            "collected before writing the solution:\n\n"
+                            f"{recon_text}\n\n"
+                        )
+            except Exception:
+                pass  # recon failed — proceed without it
+
         # ── Generation ──────────────────────────────────────────────
         if self.use_cot:
-            steps = self.engine.decompose(query)
-            self._log_llm(ql, "decompose")
+            steps, prompt, response, reasoning = self.engine.decompose(query)
+            self._log_llm(ql, "decompose", prompt, response, reasoning)
             for step_desc in steps:
-                code = self.engine.generate_step(
+                code, prompt, response, reasoning = self.engine.generate_step(
                     query, constraints, step_desc, code)
-                self._log_llm(ql, "generate", code=code)
+                self._log_llm(ql, "generate", prompt, response, reasoning, code=code)
 
                 try:
-                    exec(code, ns)
+                    self._safe_exec(code, ns, timeout=self.exec_timeout)
                     step_ret = eval("process_graph(G)", ns)
                 except Exception:
                     err_text = LLMEngine.parse_execution_error()
                     self._log_exec(ql, code, err_text)
                     while can_debug_exec():
-                        code = self.engine.self_debug(
+                        code, prompt, response, reasoning = self.engine.self_debug(
                             query, constraints, code, err_text)
                         result["exec_debug_count"] += 1
-                        self._log_llm(ql, "self_debug", code=code,
-                                      err_text=err_text)
+                        self._log_llm(ql, "self_debug", prompt, response, reasoning,
+                                      code=code, err_text=err_text)
                         ns["G"] = self.graph.graph.copy()
                         try:
-                            exec(code, ns)
+                            self._safe_exec(code, ns, timeout=self.exec_timeout)
                             step_ret = eval("process_graph(G)", ns)
                             break  # success, exit debug loop
                         except Exception:
@@ -256,15 +320,36 @@ class ExperimentRunner:
                     if not ok:
                         while can_debug_verifier():
                             more = self.store.search(str(err), top_k=2)
-                            code = self.engine.self_debug(
+                            code, prompt, response, reasoning = self.engine.self_debug(
                                 query, constraints + " " + more, code,
                                 str(err))
                             result["verifier_debug_count"] += 1
-                            self._log_llm(ql, "self_debug", code=code,
-                                          err_text=str(err))
+                            self._log_llm(ql, "self_debug", prompt, response, reasoning,
+                                          code=code, err_text=str(err))
                             ns["G"] = self.graph.graph.copy()
-                            exec(code, ns)
-                            step_ret = eval("process_graph(G)", ns)
+                            try:
+                                self._safe_exec(code, ns, timeout=self.exec_timeout)
+                                step_ret = eval("process_graph(G)", ns)
+                            except Exception as e:
+                                exec_err = f"{type(e).__name__}: {e}"
+                                self._log_exec(ql, code, exec_err)
+                                while can_debug_exec():
+                                    code, prompt, response, reasoning = self.engine.self_debug(
+                                        query, constraints, code, exec_err)
+                                    result["exec_debug_count"] += 1
+                                    self._log_llm(ql, "self_debug", prompt, response, reasoning,
+                                                  code=code, err_text=exec_err)
+                                    ns["G"] = self.graph.graph.copy()
+                                    try:
+                                        self._safe_exec(code, ns, timeout=self.exec_timeout)
+                                        step_ret = eval("process_graph(G)", ns)
+                                        break
+                                    except Exception as e2:
+                                        exec_err = f"{type(e2).__name__}: {e2}"
+                                        self._log_exec(ql, code, exec_err)
+                                else:
+                                    result["is_run_error"] = True
+                                    return result
                             g = self._extract_graph(step_ret)
                             lst = (step_ret.get("data")
                                    if isinstance(step_ret, dict) else None)
@@ -274,25 +359,26 @@ class ExperimentRunner:
                             if ok:
                                 break
         else:
-            code = self.engine.generate(query, constraints, output_type)
-            self._log_llm(ql, "generate", code=code)
+            code, prompt, response, reasoning = self.engine.generate(
+                query, constraints, output_type, recon_result=recon_result)
+            self._log_llm(ql, "generate", prompt, response, reasoning, code=code)
 
         # ── Final execution ──────────────────────────────────────────
         try:
-            exec(code, ns)
+            self._safe_exec(code, ns, timeout=self.exec_timeout)
             ret = eval("process_graph(G)", ns)
         except Exception:
             err_text = LLMEngine.parse_execution_error()
             self._log_exec(ql, code, err_text)
             while can_debug_exec():
-                code = self.engine.self_debug(
+                code, prompt, response, reasoning = self.engine.self_debug(
                     query, constraints, code, err_text)
                 result["exec_debug_count"] += 1
-                self._log_llm(ql, "self_debug", code=code,
-                              err_text=err_text)
+                self._log_llm(ql, "self_debug", prompt, response, reasoning,
+                              code=code, err_text=err_text)
                 ns["G"] = self.graph.graph.copy()
                 try:
-                    exec(code, ns)
+                    self._safe_exec(code, ns, timeout=self.exec_timeout)
                     ret = eval("process_graph(G)", ns)
                     break  # success
                 except Exception:
@@ -314,14 +400,35 @@ class ExperimentRunner:
             if not ok:
                 while can_debug_verifier():
                     more = self.store.search(str(err), top_k=2)
-                    code = self.engine.self_debug(
+                    code, prompt, response, reasoning = self.engine.self_debug(
                         query, constraints + " " + more, code, str(err))
                     result["verifier_debug_count"] += 1
-                    self._log_llm(ql, "self_debug", code=code,
-                                  err_text=str(err))
+                    self._log_llm(ql, "self_debug", prompt, response, reasoning,
+                                  code=code, err_text=str(err))
                     ns["G"] = self.graph.graph.copy()
-                    exec(code, ns)
-                    ret = eval("process_graph(G)", ns)
+                    try:
+                        self._safe_exec(code, ns, timeout=self.exec_timeout)
+                        ret = eval("process_graph(G)", ns)
+                    except Exception as e:
+                        exec_err = f"{type(e).__name__}: {e}"
+                        self._log_exec(ql, code, exec_err)
+                        while can_debug_exec():
+                            code, prompt, response, reasoning = self.engine.self_debug(
+                                query, constraints, code, exec_err)
+                            result["exec_debug_count"] += 1
+                            self._log_llm(ql, "self_debug", prompt, response, reasoning,
+                                          code=code, err_text=exec_err)
+                            ns["G"] = self.graph.graph.copy()
+                            try:
+                                self._safe_exec(code, ns, timeout=self.exec_timeout)
+                                ret = eval("process_graph(G)", ns)
+                                break
+                            except Exception as e2:
+                                exec_err = f"{type(e2).__name__}: {e2}"
+                                self._log_exec(ql, code, exec_err)
+                        else:
+                            result["is_run_error"] = True
+                            return result
                     g = self._extract_graph(ret)
                     lst = (ret.get("data")
                            if isinstance(ret, dict)

@@ -22,6 +22,17 @@
     "rounds": 2,
     "description": "Static constraints — no CoT, no verifier"
   },
+  "s1v": {
+    "constraint_mode": "all",
+    "top_k": null,
+    "cot": false,
+    "verifier": true,
+    "exec_debug_loops": 3,
+    "verifier_debug_loops": 2,
+    "enable_recon": false,
+    "rounds": 2,
+    "description": "s1 + verifier + self-repair (no CoT)"
+  },
   "s2": {
     "constraint_mode": "search",
     "top_k": 9,

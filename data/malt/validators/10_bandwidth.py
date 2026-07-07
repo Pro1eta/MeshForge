@@ -14,4 +14,4 @@ def check(graph=None, output_list=None):
     idx = output_list[0].index("Bandwidth")
     for row in output_list[1:]:
         if row[idx] == 0.0:
-            raise ValueError("Bandwidth should be more than 0")
+            raise ValueError(f"Bandwidth is 0 at row {output_list[1:].index(row) + 1}: {row}")

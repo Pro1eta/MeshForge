@@ -2,7 +2,7 @@
   {
     "id": 1,
     "label": "graph, type",
-    "invariant": "The graph is directed and each node has a 'name' attribute to represent itself."
+    "invariant": "The graph is directed. Edge direction is meaningful — RK_CONTAINS flows from container to contained, RK_CONTROLS flows from controller to controlled. Paths, connectivity, and reachability must respect edge direction unless explicitly stated otherwise. Each node has a 'name' attribute to represent itself."
   },
   {
     "id": 2,
@@ -78,6 +78,16 @@
   {
     "id": 15,
     "label": "node, type",
-    "invariant": "A single node can have multiple types. For example, a node can be simultaneously EK_CHASSIS, EK_PACKET_SWITCH, and EK_CONTROL_POINT. When checking node types, always iterate over the full list."
+    "invariant": "A single node can have multiple types. For example, a node can be simultaneously EK_CHASSIS, EK_PACKET_SWITCH, and EK_CONTROL_POINT. When checking node types, always iterate over the full list. IMPORTANT: a multi-type node appears in multiple containment chains — it may have multiple parents via different RK_CONTAINS edges. When traversing upward from a node, check ALL parents, not just the first one."
+  },
+  {
+    "id": 16,
+    "label": "node, name",
+    "invariant": "Node names use dot-separated hierarchy (e.g., ju1.a1.m1.s2c1). However, the name hierarchy does NOT map directly to the type hierarchy. For example, ju1.a1 is a SUPERBLOCK (not an AGG_BLOCK), and ju1.a1.m1 is an AGG_BLOCK (not a SUPERBLOCK). Never infer a node's type from its position in the name — always check the 'type' attribute."
+  },
+  {
+    "id": 17,
+    "label": "capacity, balance",
+    "invariant": "When modifying the network (adding or removing nodes/ports), keep the capacity as balanced as possible across components of the same type (e.g., between PACKET_SWITCH nodes, between CHASSIS nodes, between AGG_BLOCK nodes). When choosing which ports to add or remove to achieve a capacity goal, prefer those that reduce the variance in total capacity across peer components."
   }
 ]

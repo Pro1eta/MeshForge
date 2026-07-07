@@ -5,11 +5,13 @@ def ground_truth_process_graph(graph_data):
     port_capacity = 1000000000
 
     # Add the new PACKET_SWITCH node to the graph
-    graph_data.add_node(new_switch, type=['EK_PACKET_SWITCH'])
+    graph_data.add_node(new_switch, name=new_switch,
+                        type=['EK_PACKET_SWITCH'])
 
     # Add the new PORT nodes to the graph and connect them to the new PACKET_SWITCH node
     for port in new_ports:
-        graph_data.add_node(port, type=['EK_PORT'], physical_capacity_bps=port_capacity)
+        graph_data.add_node(port, name=port,
+                            type=['EK_PORT'], physical_capacity_bps=port_capacity)
         graph_data.add_edge(new_switch, port, type='RK_CONTAINS')
 
     # Calculate the average capacity of each AGG_BLOCK node
